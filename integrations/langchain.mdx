@@ -1,0 +1,201 @@
+---
+title: "Integrate Muapi AI Generation into LangChain Pipelines"
+sidebarTitle: "LangChain"
+description: "Call Muapi's image, video, and audio generation models from LangChain applications using custom tool wrappers around the Muapi REST API with async polling support."
+---
+
+LangChain agents can call any REST API through custom tools. Because Muapi uses a straightforward request-and-poll pattern, wrapping it as a LangChain tool takes only a few lines of Python. Once defined, agents can generate images, videos, and audio in response to natural language instructions as part of a larger pipeline.
+
+## Creating a Muapi tool for LangChain
+
+The example below defines a `generate_image` tool that submits a prompt to `flux-schnell`, polls until the result is ready, and returns the image URL.
+
+```python generate_image_tool.py
+import os
+import time
+import requests
+from langchain_core.tools import tool
+
+MUAPI_API_KEY = os.environ["MUAPI_API_KEY"]
+BASE_URL = "https://api.muapi.ai/api/v1"
+
+HEADERS = {
+    "x-api-key": MUAPI_API_KEY,
+    "Content-Type": "application/json",
+}
+
+
+@tool
+def generate_image(prompt: str) -> str:
+    """Generate an image from a text prompt using Muapi flux-schnell.
+
+    Args:
+        prompt: A descriptive text prompt for the image.
+
+    Returns:
+        The URL of the generated image.
+    """
+    # Submit the generation request
+    response = requests.post(
+        f"{BASE_URL}/predictions",
+        headers=HEADERS,
+        json={
+            "model": "flux-schnell",
+            "input": {"prompt": prompt},
+        },
+    )
+    response.raise_for_status()
+    data = response.json()
+    request_id = data["request_id"]
+
+    # Poll until the result is ready
+    while True:
+        poll = requests.get(
+            f"{BASE_URL}/predictions/{request_id}",
+            headers=HEADERS,
+        )
+        poll.raise_for_status()
+        result = poll.json()
+
+        if result["status"] == "succeeded":
+            return result["outputs"][0]
+
+        if result["status"] == "failed":
+            raise RuntimeError(f"Generation failed: {result.get('error')}")
+
+        time.sleep(2)
+```
+
+## Using the tool with a LangChain agent
+
+Attach the tool to any LangChain agent. The agent will call `generate_image` automatically when the user's request involves image creation.
+
+```python agent.py
+from langchain_openai import ChatOpenAI
+from langchain.agents import AgentExecutor, create_tool_calling_agent
+from langchain_core.prompts import ChatPromptTemplate
+from generate_image_tool import generate_image
+
+llm = ChatOpenAI(model="gpt-4o", temperature=0)
+
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a creative assistant with access to AI generation tools."),
+    ("human", "{input}"),
+    ("placeholder", "{agent_scratchpad}"),
+])
+
+tools = [generate_image]
+agent = create_tool_calling_agent(llm, tools, prompt)
+executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
+
+result = executor.invoke({"input": "Generate a photorealistic image of a red fox in a snowy forest"})
+print(result["output"])
+```
+
+## Async video generation
+
+Video generation jobs take longer to complete. Use a longer polling interval to avoid flooding the API with status checks.
+
+```python generate_video_tool.py
+import os
+import time
+import requests
+from langchain_core.tools import tool
+
+MUAPI_API_KEY = os.environ["MUAPI_API_KEY"]
+BASE_URL = "https://api.muapi.ai/api/v1"
+
+HEADERS = {
+    "x-api-key": MUAPI_API_KEY,
+    "Content-Type": "application/json",
+}
+
+
+@tool
+def generate_video(prompt: str, duration: int = 5) -> str:
+    """Generate a video from a text prompt using Muapi kling-v2.6-pro-t2v.
+
+    Args:
+        prompt: A descriptive text prompt for the video scene.
+        duration: Desired video length in seconds (default 5).
+
+    Returns:
+        The URL of the generated video.
+    """
+    response = requests.post(
+        f"{BASE_URL}/predictions",
+        headers=HEADERS,
+        json={
+            "model": "kling-v2.6-pro-t2v",
+            "input": {
+                "prompt": prompt,
+                "duration": duration,
+            },
+        },
+    )
+    response.raise_for_status()
+    request_id = response.json()["request_id"]
+
+    # Video jobs take longer — poll every 10 seconds
+    while True:
+        poll = requests.get(
+            f"{BASE_URL}/predictions/{request_id}",
+            headers=HEADERS,
+        )
+        poll.raise_for_status()
+        result = poll.json()
+
+        if result["status"] == "succeeded":
+            return result["outputs"][0]
+
+        if result["status"] == "failed":
+            raise RuntimeError(f"Video generation failed: {result.get('error')}")
+
+        time.sleep(10)
+```
+
+## Using webhooks in production
+
+Blocking polling works for scripts and notebooks, but in production services it ties up a thread for the full duration of the job. Use webhooks instead: pass a `webhook_url` in the request body and Muapi will POST the completed result to your endpoint.
+
+```python webhook_submit.py
+import os
+import requests
+
+MUAPI_API_KEY = os.environ["MUAPI_API_KEY"]
+
+response = requests.post(
+    "https://api.muapi.ai/api/v1/predictions",
+    headers={
+        "x-api-key": MUAPI_API_KEY,
+        "Content-Type": "application/json",
+    },
+    json={
+        "model": "kling-v2.6-pro-t2v",
+        "input": {"prompt": "A timelapse of a blooming flower"},
+        "webhook_url": "https://your-app.example.com/webhooks/muapi",
+    },
+)
+print(response.json()["request_id"])  # Store this for correlation
+```
+
+When the job finishes, Muapi sends a POST request to your endpoint with the full result payload. See the [webhooks guide](/webhooks) for payload schema and verification details.
+
+## Fetching the model list
+
+To build dynamic tooling or let users choose a model at runtime, fetch the full model catalog from the API:
+
+```python list_models.py
+import requests
+
+models = requests.get("https://api.muapi.ai/api/v1/models").json()
+
+for model in models:
+    print(model["id"], "-", model.get("description", ""))
+```
+
+The response is a list of model objects including IDs, categories, input schemas, and pricing information.
+
+<Tip>
+For higher-level abstractions that combine generation, polling, and output handling into a single reusable component, see [Agent Skills](/agent-skills). Agent Skills are pre-built recipes that you can drop directly into a LangChain pipeline without writing custom tool wrappers.
+</Tip>

@@ -1,0 +1,192 @@
+---
+title: "Async Job Polling: Retrieve Muapi Generation Results"
+sidebarTitle: "Async Polling"
+description: "All Muapi generation endpoints return a request ID immediately. Poll GET /api/v1/predictions/{id}/result to check completion and retrieve output CDN URLs."
+---
+
+Muapi processes all generation jobs asynchronously. When you submit a request to any generation endpoint, the API responds in milliseconds with a job ID and an initial status — the model starts running in the background. You then periodically call the predictions endpoint with that ID until the job reaches a terminal status (`completed` or `failed`) and your output URLs are ready. This two-step pattern keeps your HTTP connections short and lets you handle long-running video or audio jobs without timeouts.
+
+<Steps>
+
+### Step 1 — Submit a Generation Job
+
+Send a POST request to the generation endpoint for the model you want to run. The example below uses the `flux-dev` image model.
+
+```bash cURL
+curl --request POST \
+  --url https://muapi.ai/api/v1/flux-dev \
+  --header "Content-Type: application/json" \
+  --header "x-api-key: YOUR_API_KEY" \
+  --data '{
+    "prompt": "A photorealistic mountain landscape at sunset, 4K, cinematic lighting",
+    "width": 1024,
+    "height": 1024,
+    "num_outputs": 1
+  }'
+```
+
+The API returns immediately with your job ID and the initial status:
+
+```json
+{
+  "id": "req_abc123",
+  "status": "processing"
+}
+```
+
+Save the `id` value. Every subsequent poll uses this ID to look up your job.
+
+### Step 2 — Poll for the Result
+
+Send a GET request to the predictions result endpoint, substituting your job ID:
+
+```bash cURL
+curl --request GET \
+  --url https://api.muapi.ai/api/v1/predictions/req_abc123/result \
+  --header "x-api-key: YOUR_API_KEY"
+```
+
+**While the job is still running**, the response looks like this:
+
+```json
+{
+  "id": "req_abc123",
+  "status": "processing"
+}
+```
+
+Continue polling until the status changes. **When the job completes successfully**, the response includes your output URLs and timing metadata:
+
+```json
+{
+  "id": "req_abc123",
+  "status": "completed",
+  "outputs": [
+    "https://cdn.muapi.ai/results/req_abc123/output_0.png"
+  ],
+  "has_nsfw_contents": [false],
+  "executionTime": 8412,
+  "timings": {
+    "inference": 7930
+  }
+}
+```
+
+<ResponseField name="id" type="string">
+  The unique job ID originally returned when you submitted the generation request.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Current job status: `pending`, `processing`, `completed`, or `failed`.
+</ResponseField>
+
+<ResponseField name="outputs" type="array">
+  CDN URLs for the generated assets. Each element corresponds to one generated output. Available only when `status` is `completed`.
+</ResponseField>
+
+<ResponseField name="has_nsfw_contents" type="array">
+  Boolean flags (one per output) indicating whether the safety filter detected NSFW content in the corresponding output.
+</ResponseField>
+
+<ResponseField name="executionTime" type="number">
+  Total wall-clock time for the job in milliseconds, from queue entry to completion.
+</ResponseField>
+
+<ResponseField name="timings" type="object">
+  Breakdown of time spent in each phase. The `inference` field gives the time spent running the model itself, in milliseconds.
+</ResponseField>
+
+</Steps>
+
+## Complete Python Polling Loop
+
+The example below shows a full end-to-end flow: submit a job, poll every 3 seconds until it finishes, and print the output URL.
+
+```python Python
+import time
+import requests
+
+API_KEY = "YOUR_API_KEY"
+
+# Step 1 — Submit the generation job
+submit_response = requests.post(
+    "https://muapi.ai/api/v1/flux-dev",
+    headers={
+        "Content-Type": "application/json",
+        "x-api-key": API_KEY,
+    },
+    json={
+        "prompt": "A photorealistic mountain landscape at sunset, 4K, cinematic lighting",
+        "width": 1024,
+        "height": 1024,
+        "num_outputs": 1,
+    },
+)
+submit_response.raise_for_status()
+job = submit_response.json()
+job_id = job["id"]
+print(f"Job submitted: {job_id}")
+
+# Step 2 — Poll until complete or failed
+poll_url = f"https://api.muapi.ai/api/v1/predictions/{job_id}/result"
+
+while True:
+    time.sleep(3)
+
+    poll_response = requests.get(
+        poll_url,
+        headers={"x-api-key": API_KEY},
+    )
+    poll_response.raise_for_status()
+    result = poll_response.json()
+    status = result["status"]
+
+    print(f"Status: {status}")
+
+    if status == "completed":
+        for url in result["outputs"]:
+            print(f"Output URL: {url}")
+        break
+    elif status == "failed":
+        print(f"Job failed: {result.get('error', 'Unknown error')}")
+        break
+    # "pending" or "processing" — keep polling
+```
+
+<Note>
+  In production, add a maximum retry count or a deadline to your polling loop so it does not run indefinitely if something goes wrong server-side.
+</Note>
+
+## Recommended Polling Intervals
+
+Poll too aggressively and you waste requests; poll too infrequently and you add unnecessary latency. Use the typical durations below as a guide.
+
+| Content type | Typical duration | Recommended interval |
+|---|---|---|
+| Image | 3–15 seconds | 2–3 seconds |
+| Video | 30–180 seconds | 5–10 seconds |
+| Audio | 10–60 seconds | 3–5 seconds |
+
+For video jobs in particular, starting with a 10-second interval and increasing it with each poll keeps your request count low during long jobs.
+
+## Webhooks — Skip Polling Entirely
+
+Instead of polling on a schedule, you can ask Muapi to call your server when the job finishes. Append a `webhook` query parameter to your generation request URL:
+
+```bash cURL
+curl --request POST \
+  --url "https://muapi.ai/api/v1/flux-dev?webhook=https://your-server.com/hooks/muapi" \
+  --header "Content-Type: application/json" \
+  --header "x-api-key: YOUR_API_KEY" \
+  --data '{
+    "prompt": "A photorealistic mountain landscape at sunset"
+  }'
+```
+
+Muapi will send a POST request to your webhook URL with the same completed (or failed) result payload you would have received from polling. Your endpoint must respond with a `2xx` status within 10 seconds.
+
+<Tip>
+  Webhooks are strongly recommended for video generation jobs. Video jobs can take several minutes, and polling for that long wastes requests and complicates your retry logic. A webhook delivers the result to you the instant it is ready.
+</Tip>
+
+For full webhook setup instructions, payload schemas, and signature verification, see the [Webhooks](/webhooks) guide.

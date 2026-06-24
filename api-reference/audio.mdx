@@ -1,0 +1,197 @@
+---
+title: "Audio Generation API: Music, Speech, and Sound Effects"
+sidebarTitle: "Audio"
+description: "Create original music with Suno, generate realistic text-to-speech with MiniMax, clone voices, and produce sound effects using the Muapi audio generation endpoints."
+---
+
+Muapi unifies four distinct audio generation capabilities — AI music composition, high-fidelity text-to-speech, voice cloning, and sound effect synthesis — behind the same request pattern you use for images and video. Every job is asynchronous: submit your request, receive a job ID, and poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` until the `status` field reads `"succeeded"`. The `outputs` array in the completed response contains direct URLs to your audio files in MP3 or WAV format.
+
+---
+
+## Music with Suno
+
+Suno is the leading AI music model, capable of composing full songs with vocals, instrumentation, and mastering in seconds. Use `suno-create` to generate an original track from a description.
+
+### Parameters
+
+<ParamField body="prompt" type="string" required>
+  A natural-language description of the musical style, mood, tempo, and theme. For example: `"Upbeat indie pop about a road trip, catchy chorus, electric guitar"`.
+</ParamField>
+
+<ParamField body="title" type="string">
+  Optional title for the generated track.
+</ParamField>
+
+<ParamField body="tags" type="string">
+  Comma-separated genre and style tags to guide the model, for example `"pop, upbeat, female vocals"`.
+</ParamField>
+
+<ParamField body="make_instrumental" type="boolean">
+  Set to `true` to generate an instrumental track without vocals. Defaults to `false`.
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/suno-create \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "prompt": "A melancholic lo-fi hip-hop track with soft piano, vinyl crackle, and a rainy-day atmosphere",
+    "title": "Rainy Afternoon",
+    "tags": "lo-fi, hip-hop, melancholic, piano",
+    "make_instrumental": true
+  }'
+```
+
+### Related Suno endpoints
+
+| Endpoint | Purpose | Key extra parameter |
+|---|---|---|
+| `suno-remix-music` | Remix an existing track in a new style | `audio_url` — URL of the source track |
+| `suno-extend-music` | Extend a clip beyond its current length | `audio_url` — URL of the clip to extend |
+| `suno-generate-lyrics` | Generate song lyrics without audio | `topic` — subject or theme for the lyrics |
+
+---
+
+## Text-to-speech
+
+MiniMax offers two TTS variants optimised for different use cases. Both support emotional delivery, multiple languages, and custom voice IDs.
+
+- **`minimax-speech-2.6-hd`** — Studio-quality output, best for narration, audiobooks, and branded voice experiences.
+- **`minimax-speech-2.6-turbo`** — Lower latency, best for real-time applications and interactive voice interfaces.
+
+### Parameters
+
+<ParamField body="text" type="string" required>
+  The text you want to convert to speech. Supports SSML tags for fine-grained control over pauses and emphasis.
+</ParamField>
+
+<ParamField body="voice_id" type="string" required>
+  The voice identifier to use. Use a built-in MiniMax voice ID or a custom cloned voice ID (see [Voice cloning](#voice-cloning) below).
+</ParamField>
+
+<ParamField body="speed" type="number">
+  Playback speed multiplier. `1.0` is normal speed; valid range is `0.5`–`2.0`.
+</ParamField>
+
+<ParamField body="emotion" type="string">
+  Emotional delivery style. Supported values include `"neutral"`, `"happy"`, `"sad"`, `"angry"`, and `"fearful"`.
+</ParamField>
+
+### Example
+
+```python Python
+import httpx
+import time
+
+API_KEY = "YOUR_API_KEY"
+BASE_URL = "https://muapi.ai/api/v1"
+
+headers = {
+    "Content-Type": "application/json",
+    "x-api-key": API_KEY,
+}
+
+response = httpx.post(
+    f"{BASE_URL}/minimax-speech-2.6-hd",
+    headers=headers,
+    json={
+        "text": "Welcome back! Your weekly summary is ready. You have three new messages and two upcoming meetings.",
+        "voice_id": "Friendly_Person",
+        "speed": 1.0,
+        "emotion": "happy",
+    },
+)
+job = response.json()
+job_id = job["id"]
+
+# Poll for result
+while True:
+    result = httpx.get(
+        f"https://api.muapi.ai/api/v1/predictions/{job_id}/result",
+        headers=headers,
+    ).json()
+
+    if result["status"] == "succeeded":
+        print("Audio URL:", result["outputs"][0])
+        break
+    elif result["status"] == "failed":
+        raise RuntimeError("TTS generation failed")
+
+    time.sleep(2)
+```
+
+---
+
+## Voice cloning
+
+`minimax-voice-clone` creates a custom voice model from a reference audio clip. Once cloned, the returned voice ID works in any MiniMax TTS request.
+
+### Parameters
+
+<ParamField body="audio_url" type="string" required>
+  A publicly accessible URL of the reference audio. For best results, use a clean 15–30 second clip with minimal background noise.
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/minimax-voice-clone \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "audio_url": "https://cdn.muapi.ai/uploads/reference-voice.wav"
+  }'
+```
+
+The completed response includes a `voice_id` field you can pass directly to `minimax-speech-2.6-hd` or `minimax-speech-2.6-turbo`.
+
+<Note>
+  Only clone voices with the explicit consent of the person whose voice is being replicated. Cloning voices without consent may violate applicable laws and Muapi's Terms of Service. You are solely responsible for ensuring you have the right to use any voice you clone.
+</Note>
+
+---
+
+## Sound effects
+
+`mmaudio-v2-text-to-audio` generates realistic ambient sounds, foley effects, and atmospheric audio from a text description. It is ideal for game development, film post-production, and interactive media.
+
+### Parameters
+
+<ParamField body="prompt" type="string" required>
+  A descriptive phrase capturing the sound you want. Include source, environment, and intensity for best results.
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/mmaudio-v2-text-to-audio \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "prompt": "Rain falling on leaves with distant thunder, occasional gust of wind, peaceful forest atmosphere"
+  }'
+```
+
+<Tip>
+  Combine `mmaudio-v2-text-to-audio` with video generation by attaching the produced audio file to your clip using the [Video Editing API](/api-reference/video-editing).
+</Tip>
+
+---
+
+## Response format
+
+All audio endpoints follow the standard async pattern. A completed job returns:
+
+```json
+{
+  "id": "req_abc123",
+  "status": "succeeded",
+  "outputs": [
+    "https://cdn.muapi.ai/results/req_abc123.mp3"
+  ]
+}
+```
+
+Music tracks are delivered as MP3 files. TTS and sound effect outputs may be MP3 or WAV depending on the model. You can download the file directly from the CDN URL — no additional authentication is required.

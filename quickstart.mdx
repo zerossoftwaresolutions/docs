@@ -1,47 +1,104 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Muapi in Under 5 Minutes"
+sidebarTitle: "Quickstart"
+description: "Create your Muapi account, generate your first API key, and make your first AI image generation request in under 5 minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+This guide walks you through everything you need to go from zero to your first AI-generated image. By the end, you will have a Muapi account, a working API key, and a completed image generation request — all in under five minutes.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+<Note>
+  Muapi uses an **asynchronous submit → poll** pattern. When you submit a generation request, the API immediately returns a request ID and a `processing` status. You then poll a separate results endpoint with that ID until the generation completes and your outputs are ready. This design keeps response times fast and lets you queue multiple jobs in parallel.
+</Note>
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
-    ```bash
-    npm install your-package
-    ```
+  <Step title="Create an account">
+    Visit [muapi.ai/signup](https://muapi.ai/signup) and create your free account. You can sign up with an email address or authenticate through GitHub or Google. Once you confirm your email, you will land on the Muapi dashboard and your account will be provisioned with a Sandbox API key automatically.
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash
-    your-cli init
-    ```
+  <Step title="Get an API key">
+    Navigate to **Dashboard → API Keys**, then click **Create Key**.
+
+    When creating a key, choose the key type:
+
+    - **Sandbox** — Free to use, returns mock data, and never consumes credits. Use this while you integrate and test.
+    - **Production** — Makes real model calls and deducts credits from your balance. Use this when you're ready to go live.
+
+    Give your key a descriptive name (for example, `local-dev` or `my-app-production`), then click **Create**. Copy the key immediately — it is shown only once.
+
+    <Tip>
+      Start with a Sandbox key. It lets you validate your integration end-to-end — correct headers, request shape, and response handling — without spending any credits.
+    </Tip>
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
 
-    ```bash
-    your-cli start
+  <Step title="Submit your first generation">
+    Send a `POST` request to the model endpoint with your prompt. The example below uses the `flux-schnell` model, one of the fastest image generation models available on Muapi.
+
+    ```bash cURL
+    curl -X POST https://muapi.ai/api/v1/flux-schnell \
+      -H "Content-Type: application/json" \
+      -H "x-api-key: YOUR_API_KEY" \
+      -d '{"prompt": "A photorealistic mountain lake at golden hour"}'
     ```
+
+    The API responds immediately with a request ID and an initial status:
+
+    ```json Response
+    {
+      "id": "req_abc123",
+      "status": "processing"
+    }
+    ```
+
+    Store the `id` value — you will use it in the next step to fetch your result.
+  </Step>
+
+  <Step title="Retrieve your result">
+    Poll the results endpoint using the request ID from the previous step. Repeat the request every one to two seconds until `status` changes from `processing` to `completed`.
+
+    ```bash cURL
+    curl -X GET https://api.muapi.ai/api/v1/predictions/req_abc123/result \
+      -H "x-api-key: YOUR_API_KEY"
+    ```
+
+    When the generation finishes, the response includes your output URLs in the `outputs` array:
+
+    ```json Response
+    {
+      "id": "req_abc123",
+      "status": "completed",
+      "model": "flux-schnell",
+      "outputs": [
+        {
+          "url": "https://cdn.muapi.ai/results/req_abc123/image_0.webp",
+          "type": "image",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "created_at": "2025-01-15T10:23:45Z",
+      "completed_at": "2025-01-15T10:23:47Z"
+    }
+    ```
+
+    Open the URL in the `outputs[0].url` field to see your generated image. That's it — your first Muapi generation is complete.
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## What to explore next
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+Now that you've made your first request, dig deeper into the platform.
+
+<CardGroup cols={2}>
+  <Card title="Model Catalog" icon="grid" href="/models">
+    Browse all 100+ available models across image, video, audio, and 3D.
+  </Card>
+  <Card title="Workflows" icon="diagram-project" href="/workflows">
+    Chain models into automated, parameterized generation pipelines.
+  </Card>
+  <Card title="AI Agents" icon="robot" href="/agents">
+    Build agents that reason and call models to complete complex tasks.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Review every endpoint, parameter, and response schema in detail.
+  </Card>
+</CardGroup>

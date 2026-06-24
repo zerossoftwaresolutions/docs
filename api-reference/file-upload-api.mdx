@@ -1,0 +1,118 @@
+---
+title: "File Upload API: Host Media Assets for AI Generation on Muapi"
+sidebarTitle: "File Upload API"
+description: "Upload images, videos, and audio files via POST /api/v1/upload_file to get CDN-hosted URLs you can pass to any Muapi generation or editing model."
+---
+
+Many Muapi models accept existing media as input — a reference image for style transfer, a video clip for enhancement, or an audio file for transcription. The File Upload API gives you a CDN-hosted URL for any local asset in one step. Upload your file, receive a persistent URL, and pass it directly to any generation endpoint that accepts a media input parameter.
+
+---
+
+## Upload a File
+
+Send a `multipart/form-data` request with your file attached. Muapi stores the file on its CDN and returns a URL you can use immediately.
+
+```
+POST https://api.muapi.ai/api/v1/upload_file
+```
+
+### Parameters
+
+<ParamField body="file" type="binary" required>
+  The file to upload, sent as a `multipart/form-data` field. The filename and extension are preserved in the CDN URL.
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.muapi.ai/api/v1/upload_file \
+  -H "x-api-key: YOUR_API_KEY" \
+  -F "file=@/path/to/your/image.png"
+```
+
+### Response
+
+```json
+{
+  "url": "https://cdn.muapi.ai/uploads/abc123.png"
+}
+```
+
+---
+
+## Supported Formats
+
+| Type | Supported Formats |
+|---|---|
+| **Image** | JPEG, PNG, WebP, GIF, BMP, TIFF, AVIF |
+| **Video** | MP4, MOV, AVI, MKV, WebM, M4V |
+| **Audio** | MP3, WAV, FLAC, AAC, OGG, M4A, OPUS |
+
+<Note>
+  Maximum file size is 100 MB per upload. For video files longer than a few minutes, consider trimming to only the segment required by the model to stay well within this limit.
+</Note>
+
+---
+
+## Using the Uploaded URL
+
+After uploading, pass the returned `url` as the `image_url`, `video_url`, or `audio_url` parameter in any compatible generation endpoint. The URL is accepted anywhere Muapi models take a remote media input.
+
+**Example — chaining upload into an image editing call:**
+
+```bash
+# Step 1: Upload your source image
+UPLOAD_RESPONSE=$(curl -s -X POST https://api.muapi.ai/api/v1/upload_file \
+  -H "x-api-key: YOUR_API_KEY" \
+  -F "file=@photo.jpg")
+
+IMAGE_URL=$(echo $UPLOAD_RESPONSE | jq -r '.url')
+
+# Step 2: Use the CDN URL in a generation call
+curl -X POST https://api.muapi.ai/api/v1/ai-background-remover \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{\"image_url\": \"$IMAGE_URL\"}"
+```
+
+---
+
+## Full Python Example
+
+The following example uploads a local image and immediately passes the resulting URL to the `ai-background-remover` model:
+
+```python
+import requests
+
+API_KEY = "YOUR_API_KEY"
+HEADERS = {"x-api-key": API_KEY}
+
+# Step 1: Upload the file
+with open("product_photo.png", "rb") as f:
+    upload_response = requests.post(
+        "https://api.muapi.ai/api/v1/upload_file",
+        headers=HEADERS,
+        files={"file": f},
+    )
+
+upload_response.raise_for_status()
+image_url = upload_response.json()["url"]
+print(f"Uploaded: {image_url}")
+
+# Step 2: Remove the background using the CDN URL
+generation_response = requests.post(
+    "https://api.muapi.ai/api/v1/ai-background-remover",
+    headers={**HEADERS, "Content-Type": "application/json"},
+    json={"image_url": image_url},
+)
+
+generation_response.raise_for_status()
+result = generation_response.json()
+print(f"Result: {result['urls']['get']}")
+```
+
+---
+
+<Note>
+  Uploaded files are stored persistently on the Muapi CDN. URLs do not expire after a short window, so you can safely save them in your database and reuse them across multiple API calls without re-uploading the same asset.
+</Note>

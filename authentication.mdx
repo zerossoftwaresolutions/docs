@@ -1,0 +1,115 @@
+---
+title: "Authenticate with the Muapi API Using API Keys"
+sidebarTitle: "Authentication"
+description: "All Muapi API requests require an API key passed in the x-api-key header. Learn how to create keys, choose between Sandbox and Production, and follow security best practices."
+---
+
+Every request to the Muapi API must be authenticated with an API key. Muapi uses the `x-api-key` request header for authentication — there are no session cookies, OAuth flows, or rotating tokens to manage. You create and revoke keys from the dashboard, and each key can be scoped to either the Sandbox or Production environment to match your development stage.
+
+## Getting your API key
+
+<Steps>
+  <Step title="Sign in to your dashboard">
+    Go to [muapi.ai/dashboard](https://muapi.ai/dashboard) and sign in with your Muapi account credentials. If you don't have an account yet, create one for free at [muapi.ai/signup](https://muapi.ai/signup).
+  </Step>
+
+  <Step title="Open the API Keys page">
+    In the left sidebar, click **API Keys**. This page lists all keys associated with your account, along with their type, creation date, and last-used timestamp. A default Sandbox key is created automatically when you sign up.
+  </Step>
+
+  <Step title="Create a new key">
+    Click **Create Key**. Enter a descriptive name that identifies where or how you will use the key — for example, `backend-prod`, `local-dev`, or `ci-pipeline`. Then select the key type:
+
+    - **Sandbox** — Returns mock data and never charges credits. Ideal for development and testing.
+    - **Production** — Makes real model calls and deducts credits from your account balance. Use this in your live application.
+
+    Click **Create** to generate the key.
+  </Step>
+
+  <Step title="Copy and store your key">
+    Your new API key is displayed exactly once immediately after creation. Copy it now and store it in a secure location such as a password manager or secrets manager.
+
+    <Warning>
+      Muapi does not store your API key after it is generated. If you lose it, you must revoke the key and create a new one. There is no way to retrieve a key that was not saved at creation time.
+    </Warning>
+  </Step>
+</Steps>
+
+## Sandbox vs Production keys
+
+Both key types follow the same request format and return the same response structure. The only differences are cost and output authenticity.
+
+| | Sandbox | Production |
+|---|---|---|
+| **Credit cost** | Free — no credits consumed | Deducts credits per request |
+| **Output data** | Mock / placeholder data | Real model outputs |
+| **Rate limits** | Generous limits for testing | Tier-based limits per your plan |
+| **Use case** | Development, testing, CI/CD | Live applications and end users |
+
+<Tip>
+  Use a Sandbox key during development until your integration is stable. Switch to a Production key only when you're ready to generate real outputs. This prevents accidental credit usage from test traffic or debugging loops.
+</Tip>
+
+## Using your API key
+
+Pass your API key in the `x-api-key` header of every request. The examples below show how to authenticate a generation request across common environments.
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/endpoint \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{"prompt": "A futuristic cityscape at sunset"}'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://muapi.ai/api/v1/endpoint",
+    headers={
+        "Content-Type": "application/json",
+        "x-api-key": "YOUR_API_KEY",
+    },
+    json={"prompt": "A futuristic cityscape at sunset"},
+)
+
+data = response.json()
+print(data)
+```
+
+```javascript JavaScript
+const response = await fetch("https://muapi.ai/api/v1/endpoint", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "x-api-key": "YOUR_API_KEY",
+  },
+  body: JSON.stringify({ prompt: "A futuristic cityscape at sunset" }),
+});
+
+const data = await response.json();
+console.log(data);
+```
+
+</CodeGroup>
+
+## Security best practices
+
+Follow these practices to keep your API keys and account secure:
+
+- **Never commit keys to source control.** Treat an API key like a password — do not hard-code it in your application code or paste it into a repository.
+- **Use environment variables.** Reference your key as `MUAPI_API_KEY` in your environment and read it at runtime. This keeps credentials out of your codebase entirely.
+- **Rotate keys regularly.** Create a replacement key, update your application or secrets manager, verify the new key works, then revoke the old one.
+- **Store keys in a secrets manager.** Use a dedicated tool — such as AWS Secrets Manager, HashiCorp Vault, Doppler, or your CI/CD platform's secrets store — rather than `.env` files committed alongside your code.
+- **Use one key per environment.** Maintain separate keys for local development, staging, and production so that a compromised key has the smallest possible blast radius.
+
+## API key errors
+
+If authentication fails, the API returns a standard HTTP error code with a JSON body describing the problem.
+
+| HTTP status | Cause | Resolution |
+|---|---|---|
+| `401 Unauthorized` | The `x-api-key` header is missing or the key value is invalid | Verify the header name is exactly `x-api-key` and that the key was copied correctly without extra whitespace |
+| `403 Forbidden` | The key has been revoked, or it lacks the permissions required for the requested operation | Check the API Keys dashboard to confirm the key is active; create a new Production key if you are trying to access a Production-only endpoint with a Sandbox key |

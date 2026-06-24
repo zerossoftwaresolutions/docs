@@ -1,0 +1,130 @@
+---
+title: "Workflows API Reference: Trigger and Manage AI Pipelines"
+sidebarTitle: "Workflows API"
+description: "Trigger, monitor, and manage Muapi multi-model AI workflows via REST. Supports webhook notifications, per-node updates, Jinja2 input references, and CLI integration."
+---
+
+Muapi workflows let you chain multiple AI models into a single, repeatable pipeline. You trigger a workflow with one API call, pass values to its input nodes, and receive the final outputs — either by polling or through a webhook. This reference covers every option available when running a workflow programmatically or from the CLI.
+
+---
+
+## Run a Workflow
+
+Send a `POST` request to trigger a workflow by its ID. The request body accepts dynamic input values and an optional webhook URL for async notification.
+
+```
+POST https://api.muapi.ai/api/workflow/{workflow_id}/run
+```
+
+### Path Parameters
+
+<ParamField path="workflow_id" type="string" required>
+  The unique identifier of the workflow to execute. Obtain this from the Muapi dashboard or the CLI with `muapi workflow discover --output-json`.
+</ParamField>
+
+### Body Parameters
+
+<ParamField body="inputs" type="object">
+  Key-value pairs that map to the workflow's input nodes. Each key must match a node ID defined in the workflow. Values are passed as strings or URLs depending on the node type.
+</ParamField>
+
+<ParamField body="webhook_url" type="string">
+  A publicly reachable HTTPS URL. Muapi will send a `POST` request to this address when the workflow finishes (or fails). If omitted, you must poll for results.
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.muapi.ai/api/workflow/wf_abc/run \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inputs": {
+      "prompt_node": "A futuristic cityscape at sunset",
+      "style_node": "cinematic"
+    },
+    "webhook_url": "https://yourapp.com/hooks/muapi"
+  }'
+```
+
+### Response
+
+```json
+{
+  "execution_id": "exec_xyz",
+  "status": "running",
+  "workflow_id": "wf_abc"
+}
+```
+
+Use the `execution_id` to correlate incoming webhook payloads or to track progress in your logs.
+
+---
+
+## Webhook Notifications
+
+When you supply a `webhook_url`, Muapi sends a `POST` request to that URL as soon as the entire workflow finishes. Your endpoint must return a `2xx` status code to acknowledge receipt.
+
+### Webhook Payload
+
+```json
+{
+  "execution_id": "exec_xyz",
+  "status": "completed",
+  "outputs": {
+    "output_node_1": "https://cdn.muapi.ai/results/exec_xyz_out1.png",
+    "output_node_2": "https://cdn.muapi.ai/results/exec_xyz_out2.mp4"
+  }
+}
+```
+
+The `outputs` object maps each terminal node ID to its CDN-hosted result URL. If the workflow fails, `status` will be `"failed"` and an `error` field will describe the problem.
+
+---
+
+## Per-Node Webhook Updates
+
+For long-running workflows with many steps, you can receive a webhook event after each individual node completes rather than waiting for the entire pipeline to finish. Per-node webhooks give you granular progress tracking so you can update your UI in real time or fan out downstream processing as soon as a result is available.
+
+Configure per-node webhooks in the workflow definition itself (via the Muapi dashboard or the `muapi workflow create` command). Each node can declare its own notification URL, or you can use the same endpoint and differentiate events by `node_id` in the payload.
+
+---
+
+## Jinja2 Input References
+
+Inside a workflow definition, you wire one node's output into another node's input using Jinja2 template syntax:
+
+```
+{{ node_id.outputs[0].value }}
+```
+
+Replace `node_id` with the ID of the upstream node. `outputs[0]` refers to the first output of that node, and `.value` extracts the scalar value (URL, string, number, etc.). This lets you build dynamic pipelines where, for example, an image-generation node feeds directly into an upscaler node without any external orchestration.
+
+**Example** — passing a generated image to a background-remover node:
+
+```
+{{ text_to_image_1.outputs[0].value }}
+```
+
+You can reference any output index and nest expressions inside larger strings:
+
+```
+Enhance this image: {{ flux_node.outputs[0].value }}
+```
+
+---
+
+## CLI Commands
+
+The Muapi CLI provides commands for discovering, inspecting, and running workflows without writing raw HTTP requests. All commands support `--output-json` for machine-readable output suitable for scripting.
+
+| Command | Description |
+|---|---|
+| `muapi workflow discover --output-json` | List all workflows available in your account as a JSON array |
+| `muapi workflow get <id> --output-json` | Fetch the full schema for a specific workflow |
+| `muapi workflow run-interactive <id>` | Walk through a workflow's inputs interactively in your terminal |
+| `muapi workflow create "DESC" --view` | Generate a new workflow from a natural-language description and open it in the editor |
+
+<Tip>
+  For a complete reference of all CLI flags and global options, see the [CLI Commands](/cli/commands) documentation.
+</Tip>

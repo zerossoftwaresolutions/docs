@@ -1,0 +1,87 @@
+---
+title: "Muapi CLI: Run AI Models and Workflows from Your Terminal"
+sidebarTitle: "Overview"
+description: "Install muapi-cli to run AI generation models, manage workflows, discover agent skills, and serve a local MCP server for Claude Code, Cursor, and Windsurf — all from your terminal."
+---
+
+The Muapi CLI (`muapi-cli`) brings the full power of the Muapi platform to your terminal. Whether you're a developer who wants to automate AI workflows in shell scripts, integrate AI capabilities into CI pipelines, or connect Muapi to AI coding assistants like Claude Code, Cursor, and Windsurf, the CLI gives you a fast, scriptable interface without writing a single line of API code.
+
+## Installation
+
+Install the CLI globally with npm:
+
+```bash
+npm install -g muapi-cli
+```
+
+Verify the installation by checking the version:
+
+```bash
+muapi --version
+```
+
+## Authentication
+
+You can authenticate using either an interactive login flow or by supplying your API key directly. Retrieve your API key from the [Muapi dashboard](https://muapi.ai/dashboard).
+
+<CodeGroup>
+
+```bash Interactive login
+muapi auth login
+```
+
+```bash Direct API key configuration
+muapi auth configure --api-key "YOUR_KEY"
+```
+
+</CodeGroup>
+
+## Core Capabilities
+
+<CardGroup cols={2}>
+  <Card title="Workflow Management" icon="diagram-project" href="/cli/commands">
+    Discover, inspect, and run AI workflows from your terminal without writing API integration code.
+  </Card>
+  <Card title="MCP Server" icon="server" href="/integrations/mcp-server">
+    Serve a local MCP stdio server that connects Muapi directly to Claude Code, Cursor, and Windsurf.
+  </Card>
+  <Card title="Account Management" icon="credit-card" href="/cli/commands">
+    Check your credit balance and manage API keys from the command line.
+  </Card>
+  <Card title="Workflow Builder" icon="wand-magic-sparkles" href="/cli/commands">
+    Create new workflows from a natural language description and open them instantly in the browser.
+  </Card>
+</CardGroup>
+
+## What the CLI Excels At
+
+<Steps>
+  <Step title="AI Coding Assistant Integration">
+    Run `muapi mcp serve` to start a stdio MCP server that plugs directly into Claude Code, Cursor, and Windsurf. Your coding assistant gains access to every Muapi workflow and model as a native tool — no browser required.
+  </Step>
+  <Step title="Workflow Automation">
+    Use `muapi workflow discover` and `muapi workflow run-interactive` to find and execute AI pipelines interactively without writing any API code. Ideal for one-off tasks and quick experimentation.
+  </Step>
+  <Step title="Script and CI Integration">
+    Call AI models from shell scripts, Makefiles, and CI pipelines. The CLI reads configuration from environment variables, making it easy to inject your API key securely in automated environments.
+  </Step>
+  <Step title="LLM-Friendly Discovery">
+    Pass `--output-json` to any discovery or inspection command to receive structured, machine-readable output. AI agents and tooling scripts can parse workflow schemas and capability lists without screen-scraping.
+  </Step>
+</Steps>
+
+## MCP Server Mode
+
+Starting the MCP server requires a single command:
+
+```bash
+muapi mcp serve
+```
+
+This launches a stdio-transport MCP server that exposes all Muapi workflows and models as callable tools. AI coding assistants that support the Model Context Protocol can connect to this server automatically once registered.
+
+For step-by-step setup instructions for Claude Code, Cursor, and Windsurf, see the [MCP Server integration guide](/integrations/mcp-server).
+
+<Tip>
+  Run `muapi --help` at any time for a full list of commands, or append `--help` to any subcommand — for example, `muapi workflow --help` — to see its options and usage examples.
+</Tip>

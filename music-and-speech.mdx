@@ -1,0 +1,174 @@
+---
+title: "Generate Music, Speech, and Audio with Muapi Models"
+sidebarTitle: "Music & Speech"
+description: "Create original music tracks with Suno, generate realistic speech with MiniMax TTS, clone voices, and sync lip movements to audio using Muapi's audio generation models."
+---
+
+Muapi gives you a unified interface to the most capable audio generation models available today. Whether you need a full original soundtrack, natural-sounding narration, a cloned voice for your brand, or perfectly synchronized lip animation, you can access every model through the same REST API you use for image and video generation.
+
+## Music generation (Suno)
+
+Suno's models handle every stage of the music creation process — from writing lyrics through to producing a finished track with vocals and instrumentation.
+
+<CardGroup cols={2}>
+  <Card title="Create" icon="music">
+    **`suno-create`** — Generate a complete song from a text prompt. Control the title, genre tags, and whether to produce an instrumental version.
+
+    **Parameters:** `prompt`, `title`, `tags`, `make_instrumental`
+  </Card>
+  <Card title="Remix" icon="shuffle">
+    **`suno-remix-music`** — Remix an existing track by providing a reference audio URL and a new prompt describing the desired direction.
+
+    **Parameters:** `audio_url`, `prompt`, `title`, `tags`
+  </Card>
+  <Card title="Extend" icon="arrow-right">
+    **`suno-extend-music`** — Extend an existing audio clip, continuing its musical style and structure seamlessly.
+
+    **Parameters:** `audio_url`, `prompt`, `continue_at`
+  </Card>
+  <Card title="Lyrics" icon="pen">
+    **`suno-generate-lyrics`** — Generate song lyrics for a given topic, ready to feed into a create or remix job.
+
+    **Parameters:** `topic`
+  </Card>
+</CardGroup>
+
+The example below creates an original track from a prompt:
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/suno-create \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "Uplifting indie pop track with acoustic guitar, warm vocals, and a hopeful chorus",
+    "title": "New Horizons",
+    "tags": "indie pop, acoustic, uplifting",
+    "make_instrumental": false
+  }'
+```
+
+Poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` for the finished audio URL.
+
+## Text-to-speech (MiniMax)
+
+MiniMax offers two TTS models tuned for different use cases:
+
+| Model | Best for | Characteristics |
+|-------|----------|-----------------|
+| `minimax-speech-2.6-hd` | Voiceovers, audiobooks, premium content | Studio-quality output, realistic emotion, nuanced prosody |
+| `minimax-speech-2.6-turbo` | Real-time apps, chatbots, high-volume jobs | Significantly faster generation, near-identical quality |
+
+Both models accept `text`, `voice_id`, `speed`, and `emotion` parameters. The Python example below generates speech with the HD model:
+
+```python Python
+import requests
+import time
+
+API_KEY = "YOUR_API_KEY"
+HEADERS = {"x-api-key": API_KEY, "Content-Type": "application/json"}
+
+# Submit TTS job
+resp = requests.post(
+    "https://api.muapi.ai/api/v1/minimax-speech-2.6-hd",
+    headers=HEADERS,
+    json={
+        "text": "Welcome to Muapi — the fastest way to build with generative AI.",
+        "voice_id": "female-confident-en",
+        "speed": 1.0,
+        "emotion": "positive",
+    },
+)
+resp.raise_for_status()
+job_id = resp.json()["id"]
+
+# Poll for result
+while True:
+    result = requests.get(
+        f"https://api.muapi.ai/api/v1/predictions/{job_id}/result",
+        headers={"x-api-key": API_KEY},
+    ).json()
+    if result["status"] == "completed":
+        print("Audio URL:", result["outputs"][0])
+        break
+    elif result["status"] == "failed":
+        raise RuntimeError(result.get("error"))
+    time.sleep(2)
+```
+
+## Voice cloning
+
+`minimax-voice-clone` lets you create a custom voice by uploading a short reference audio clip. Muapi returns a `voice_id` you can reuse in any subsequent TTS request.
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/minimax-voice-clone \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "audio_url": "https://cdn.muapi.ai/uploads/reference-voice.wav",
+    "voice_name": "my-brand-voice"
+  }'
+```
+
+The response includes a `voice_id` string. Pass that ID as `voice_id` in any `minimax-speech-2.6-hd` or `minimax-speech-2.6-turbo` request to speak in the cloned voice.
+
+<Note>
+  Only clone voices for which you have obtained explicit consent from the speaker. Cloning someone's voice without their permission may violate applicable laws and Muapi's terms of service.
+</Note>
+
+## Text-to-audio & sound effects
+
+`mmaudio-v2-text-to-audio` converts a plain-text description into a realistic audio clip — perfect for sound design, game audio, and environmental soundscapes.
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/mmaudio-v2-text-to-audio \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "Rain falling on leaves with distant thunder",
+    "duration": 10
+  }'
+```
+
+Descriptions work best when they are specific about the sound source, environment, and mood. Combine multiple sounds in a single prompt (e.g. `"busy coffee shop — espresso machine, soft chatter, light jazz"`) for layered results.
+
+## Lipsync
+
+Synchronize an existing video's mouth movements to a new audio track using any of the lipsync models below:
+
+| Model | Best for |
+|-------|----------|
+| `latent-sync` | High-fidelity sync on clear frontal faces |
+| `creatify-lipsync` | Marketing and creative content |
+| `veed-lipsync` | Fast turnaround for short clips |
+| `infinitetalk-image-to-video` | Animating portraits and still photos |
+
+All lipsync models accept `video_url` and `audio_url` as their core parameters. Pass CDN URLs from the [upload endpoint](/file-upload).
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/latent-sync \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/speaker.mp4",
+    "audio_url": "https://cdn.muapi.ai/uploads/new-narration.wav"
+  }'
+```
+
+## Talking avatars
+
+Turn a single portrait photo into a speaking avatar video with `kling-v1-avatar-standard` or `kling-v2-avatar-pro`. Provide one image and one audio track; Muapi returns a short video of the subject speaking in sync with the audio.
+
+| Model | Characteristics |
+|-------|----------------|
+| `kling-v1-avatar-standard` | Solid performance for standard avatars and short clips |
+| `kling-v2-avatar-pro` | Enhanced realism, better head movement, improved lip accuracy |
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/kling-v2-avatar-pro \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/portrait.jpg",
+    "audio_url": "https://cdn.muapi.ai/uploads/speech.mp3"
+  }'
+```

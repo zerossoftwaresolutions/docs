@@ -1,0 +1,63 @@
+---
+title: "Add Cinematic VFX: Explosions, Particles, and Overlays"
+sidebarTitle: "VFX"
+description: "Apply cinematic visual effects — explosions, fire, particles, lens flare, and motion overlays — to your AI-generated or existing videos using Muapi's VFX system."
+---
+
+Cinematic visual effects that once required a dedicated compositing team are now accessible through a single API call. Muapi's VFX models let you add photorealistic particle systems, explosive impact effects, atmospheric environmental layers, and dynamic motion overlays to any video — whether you generated it with Muapi or brought it from your own library.
+
+## VFX effect categories
+
+Muapi's VFX system groups effects into four categories, each targeting a different layer of the visual experience:
+
+<CardGroup cols={2}>
+  <Card title="Particle Systems" icon="sparkles">
+    Fire, smoke, sparks, embers, and rain. Particle effects are composited naturally into the scene, responding to existing motion and lighting cues in the source video.
+  </Card>
+  <Card title="Explosive Effects" icon="bomb">
+    Explosions, shockwaves, debris, and impact flashes. These effects integrate at the position and scale you specify, synchronized with the video's timing.
+  </Card>
+  <Card title="Environmental" icon="cloud">
+    Atmospheric layers including fog, mist, lens flare, bloom, and volumetric lighting. Use these to dramatically shift the mood or time-of-day feeling of a scene.
+  </Card>
+  <Card title="Motion Overlays" icon="bolt">
+    Speed lines, motion trails, echo effects, and kinetic streaks. Apply these to action sequences, title cards, or transition moments.
+  </Card>
+</CardGroup>
+
+## Applying VFX via API
+
+Send a `POST` request to the VFX model endpoint with your `video_url` and the desired `effect_type`. Additional parameters vary by effect category but follow a consistent pattern.
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/vfx \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/action-scene.mp4",
+    "effect_type": "explosion",
+    "position": {"x": 0.5, "y": 0.4},
+    "intensity": 0.8,
+    "start_time": 2.5
+  }'
+```
+
+- `position` — normalized `x`/`y` coordinates (0.0–1.0) specifying where in the frame the effect originates.
+- `intensity` — a float from `0.0` to `1.0` controlling the scale and density of the effect.
+- `start_time` — the timestamp in seconds at which the effect triggers within the clip.
+
+The endpoint responds with a job ID. Poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` for the composited output video URL.
+
+## VFX playground
+
+Experiment with every effect category and fine-tune parameters visually before writing any integration code at [muapi.ai/playground/vfx](https://muapi.ai/playground/vfx).
+
+<Tip>
+  The VFX playground lets you drag the effect origin point directly on the video frame, preview intensity in real time, and export the final parameter set as a ready-to-paste JSON snippet for your API call.
+</Tip>
+
+## Combining with workflows
+
+VFX is most powerful when combined with other generation steps. You can add a VFX node anywhere in a multi-step workflow pipeline — for example, generate a video with `kling-v2.6-pro-t2v`, upscale it with `topaz-video-upscale`, and finish with an explosion effect, all in a single automated run.
+
+See the [Workflows guide](/workflows) for instructions on building and running multi-step pipelines.

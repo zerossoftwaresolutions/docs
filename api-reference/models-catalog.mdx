@@ -1,0 +1,143 @@
+---
+title: "Models Catalog API: List and Price All Muapi AI Models"
+sidebarTitle: "Models Catalog"
+description: "Fetch the complete Muapi model catalog with per-call USD pricing using GET /api/v1/models. Estimate costs for specific payloads with POST /api/v1/models/{name}/estimate-cost."
+---
+
+The Muapi model catalog exposes every available AI model along with its category and per-call USD cost. You can retrieve the full list without authentication, making it straightforward to build pricing pages, model pickers, and budget dashboards in your application. For precise cost forecasting, the estimate endpoint lets you submit an actual generation payload and get back a cost projection before you spend any credits.
+
+---
+
+## List All Models
+
+Fetch the complete catalog of available models. This endpoint requires no API key and is safe to call from client-side code.
+
+```
+GET https://api.muapi.ai/api/v1/models
+```
+
+### Example Request
+
+```bash
+curl https://api.muapi.ai/api/v1/models
+```
+
+### Example Response
+
+```json
+[
+  {
+    "id": "flux-schnell",
+    "name": "FLUX Schnell",
+    "category": "text-to-image",
+    "description": "High-speed text-to-image generation optimized for low latency and high throughput.",
+    "cost_per_call_usd": 0.003
+  },
+  {
+    "id": "flux-dev",
+    "name": "FLUX Dev",
+    "category": "text-to-image",
+    "description": "High-quality image generation with enhanced prompt adherence and detail.",
+    "cost_per_call_usd": 0.025
+  },
+  {
+    "id": "whisper-large-v3",
+    "name": "Whisper Large v3",
+    "category": "speech-to-text",
+    "description": "State-of-the-art multilingual speech recognition and transcription.",
+    "cost_per_call_usd": 0.006
+  }
+]
+```
+
+### Response Fields
+
+<ResponseField name="id" type="string">
+  The unique model identifier used in generation endpoint paths (e.g., `POST /api/v1/flux-schnell`).
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  The human-readable display name of the model.
+</ResponseField>
+
+<ResponseField name="category" type="string">
+  The model's capability category. Common values include `text-to-image`, `image-to-image`, `speech-to-text`, `text-to-video`, and `text-to-audio`.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  A short description of the model's capabilities and best use cases.
+</ResponseField>
+
+<ResponseField name="cost_per_call_usd" type="number">
+  The flat cost in US dollars charged per successful API call to this model.
+</ResponseField>
+
+---
+
+## Estimate Cost
+
+Submit the exact payload you plan to send to a generation endpoint and receive a cost estimate before executing the call. This is useful for validating that a request stays within a budget or for showing users a price preview in your application.
+
+```
+POST https://api.muapi.ai/api/v1/models/{name}/estimate-cost
+```
+
+The request body must match the schema of the target generation endpoint. For example, to estimate the cost of a `flux-dev` call, send the same JSON you would send to `POST /api/v1/flux-dev`.
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/models/flux-dev/estimate-cost \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "A photorealistic mountain landscape at golden hour",
+    "width": 1024,
+    "height": 1024,
+    "num_inference_steps": 28
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.muapi.ai/api/v1/models/flux-dev/estimate-cost",
+    headers={"x-api-key": "YOUR_API_KEY"},
+    json={
+        "prompt": "A photorealistic mountain landscape at golden hour",
+        "width": 1024,
+        "height": 1024,
+        "num_inference_steps": 28,
+    },
+)
+
+data = response.json()
+print(f"Estimated cost: ${data['estimated_cost_usd']:.4f}")
+print(f"Estimated credits: {data['estimated_credits']}")
+```
+
+</CodeGroup>
+
+### Response
+
+```json
+{
+  "estimated_cost_usd": 0.003,
+  "estimated_credits": 3
+}
+```
+
+<ResponseField name="estimated_cost_usd" type="number">
+  The projected cost of the call in US dollars, calculated from the provided payload parameters.
+</ResponseField>
+
+<ResponseField name="estimated_credits" type="integer">
+  The equivalent number of Muapi credits that will be deducted for the call.
+</ResponseField>
+
+---
+
+<Tip>
+  Because `GET /api/v1/models` requires no authentication, you can call it directly from your frontend to populate a pricing table or model selector — no backend proxy needed. Pair it with the estimate endpoint to give users real-time cost feedback before they trigger a generation.
+</Tip>

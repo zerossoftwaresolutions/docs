@@ -1,0 +1,146 @@
+---
+title: "Automate AI Generation Workflows in n8n with Muapi"
+sidebarTitle: "n8n"
+description: "Install n8n-nodes-muapi to drag-and-drop 60+ Muapi AI models into your n8n automation workflows, covering image, video, audio, enhancement, and more — no code required."
+---
+
+The `n8n-nodes-muapi` community package adds two dedicated nodes to n8n — **MuAPI** and **MuAPI Upload** — giving you drag-and-drop access to over 60 AI models across image, video, audio, and enhancement categories. Build fully automated pipelines that generate, transform, and publish AI media without writing a single line of code.
+
+## Installation
+
+<Tabs>
+  <Tab title="Community Nodes (recommended)">
+    This is the easiest installation method and works with any hosted or self-hosted n8n instance that has community nodes enabled.
+
+    <Steps>
+      <Step title="Open Community Nodes settings">
+        In the n8n sidebar, go to **Settings → Community Nodes**.
+      </Step>
+      <Step title="Install the package">
+        Click **Install**, enter `n8n-nodes-muapi`, and confirm.
+      </Step>
+      <Step title="Restart n8n">
+        n8n will prompt you to restart after installation. Once restarted, the **MuAPI** and **MuAPI Upload** nodes appear in the node palette.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="npm">
+    Use this method when you manage your n8n instance directly on a server.
+
+    ```bash
+    cd ~/.n8n
+    npm install n8n-nodes-muapi
+    sudo systemctl restart n8n
+    ```
+  </Tab>
+  <Tab title="Docker">
+    Pass the package name as an environment variable when starting your n8n container:
+
+    ```bash
+    docker run -it --rm \
+      -e N8N_COMMUNITY_PACKAGES=n8n-nodes-muapi \
+      -p 5678:5678 \
+      n8nio/n8n
+    ```
+
+    For Docker Compose, add the variable to your `environment` block:
+
+    ```yaml docker-compose.yml
+    environment:
+      - N8N_COMMUNITY_PACKAGES=n8n-nodes-muapi
+    ```
+  </Tab>
+</Tabs>
+
+## Credentials setup
+
+<Steps>
+  <Step title="Get your API key">
+    Log in to the Muapi dashboard and copy your API key from the **API Keys** section.
+  </Step>
+  <Step title="Create a new credential in n8n">
+    In n8n, open **Credentials → New**, search for **MuAPI API**, and select it.
+  </Step>
+  <Step title="Paste your key and save">
+    Paste your API key into the **API Key** field and click **Save**. n8n stores the credential securely and makes it available to all MuAPI nodes in your workflows.
+  </Step>
+</Steps>
+
+## The MuAPI node
+
+The MuAPI node is the primary generation node. Select a **Category** and the model dropdown populates dynamically with every available model for that category. The node handles async polling automatically — it submits the job, waits for completion, and returns the final result.
+
+**Node options:**
+
+- **Max Wait Time** — maximum time (in seconds) to wait for a job to complete. Default: `600`.
+- **Poll Interval** — how often (in seconds) to check job status. Default: `3`.
+- **Return Request ID Only** — return the raw request ID immediately without polling, useful when you want to handle polling yourself or use webhooks.
+
+### Categories and notable models
+
+| Category | Notable Models |
+|---|---|
+| Text to Image | FLUX Dev, FLUX Schnell, HiDream, GPT-4o, Midjourney V7, Seedream |
+| Image to Image | FLUX Kontext, GPT-4o Edit, SeedEdit, Reve, Qwen Edit |
+| Text to Video | Veo 3, Kling V3, Wan 2.2, Runway, Seedance, MiniMax, Sora 2 |
+| Image to Video | Veo 3, Kling V3, Seedance, MiniMax, Sora 2 |
+| Image Enhance | AI Upscale, Background Remover, Face Swap, Product Shot |
+| Video Edit | Lipsync, Face Swap, AI Clipping, Wan AI Effects |
+| Audio | Suno Create, Suno Remix, Suno Extend, MMAudio |
+
+## The MuAPI Upload node
+
+Use the MuAPI Upload node to send a local file or a remote URL to Muapi's CDN before passing it to a generation node that expects a hosted URL.
+
+**Inputs accepted:**
+
+- **Binary Data** — pass binary data from a preceding node (for example, a Read Binary File or HTTP Request node).
+- **URL** — pass a publicly accessible URL and Muapi will fetch and re-host the file.
+
+**Output:**
+
+```json
+{
+  "url": "https://cdn.muapi.ai/uploads/your-file.png"
+}
+```
+
+Reference the URL in subsequent nodes with `{{ $json.url }}`.
+
+## Example workflows
+
+### Text to image
+
+```
+[Manual Trigger] → [MuAPI: Text to Image — FLUX Dev] → [HTTP Request: download image]
+```
+
+The MuAPI node returns the image URL in `{{ $json.outputs[0] }}`. Pass that URL to an HTTP Request node set to **GET** to download the binary.
+
+### Image to video
+
+```
+[Read Binary File] → [MuAPI Upload] → [MuAPI: Image to Video — Kling V3] → [HTTP Request: download video]
+```
+
+Read a local image as binary data, upload it to get a CDN URL, then pass `{{ $json.url }}` as the `image_url` input to the Image to Video node.
+
+### AI music to Slack
+
+```
+[Webhook Trigger] → [MuAPI: Audio — Suno Create] → [Slack: post URL]
+```
+
+When your webhook fires, the MuAPI node generates a music track and returns the audio URL. The Slack node posts the URL directly to your chosen channel using `{{ $json.outputs[0] }}`.
+
+## Referencing outputs
+
+| What you need | Expression |
+|---|---|
+| Generated media URL (images, video, audio) | `{{ $json.outputs[0] }}` |
+| Uploaded file URL (Upload node) | `{{ $json.url }}` |
+| Async request ID (when polling disabled) | `{{ $json.request_id }}` |
+
+## GitHub repository
+
+Full source code, changelog, and issue tracker: [https://github.com/SamurAIGPT/n8n-nodes-muapi](https://github.com/SamurAIGPT/n8n-nodes-muapi).

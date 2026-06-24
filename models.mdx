@@ -1,0 +1,99 @@
+---
+title: "Muapi Model Catalog: 100+ AI Models for Image, Video & Audio"
+sidebarTitle: "Models"
+description: "Browse all generative AI models on Muapi: image generation, text-to-video, image-to-video, audio synthesis, image enhancement, video editing, and 3D output."
+---
+
+Muapi gives you unified access to more than 100 state-of-the-art generative AI models through a single REST API. Whether you need photorealistic image generation, cinematic video synthesis, studio-quality audio, or production-ready 3D assets, every model shares the same authentication scheme, async response pattern, and credit-based billing — so you can swap or combine models without rewriting your integration.
+
+## Image generation
+
+| Model | Best for |
+|---|---|
+| `flux-schnell` | Fast iterations and prototyping; lowest latency in the Flux family |
+| `flux-dev` | High-quality outputs with fine-grained prompt adherence |
+| `flux-kontext-pro` | Contextual in-painting and targeted image editing |
+| `hidream-i1-full` | High-resolution renders with rich detail |
+| `gpt4o-text-to-image` | Instruction-following image generation powered by GPT-4o |
+| `nano-banana` | Physics-aware scene composition for realistic object placement |
+| `bytedance-seedream-v4` | Aesthetic image generation optimised for creative and commercial use |
+| `midjourney` | Artistic, stylised outputs with a distinctive aesthetic |
+| `qwen-image` | Multilingual prompt support with strong semantic accuracy |
+
+## Text-to-video
+
+| Model | Best for |
+|---|---|
+| `veo3-fast` | High-fidelity video from text with fast turnaround |
+| `kling-v2.6-pro-t2v` | Cinematic motion and long-duration clips |
+| `seedance-v1.5-pro-t2v` | Dynamic character animation from descriptive prompts |
+| `wan2.2-text-to-video` | Open-world video synthesis with natural scene transitions |
+| `minimax-hailuo-2.3-pro-t2v` | Smooth motion and vivid colour grading |
+| `hunyuan-text-to-video` | Strong cultural context and stylised visual narratives |
+| `pixverse-v5-t2v` | Short-form creative clips optimised for social formats |
+| `openai-sora-2-text-to-video` | World-simulation-grade video generation from OpenAI |
+
+## Image-to-video
+
+| Model | Best for |
+|---|---|
+| `kling-v2.6-pro-i2v` | Animating static images with expressive cinematic motion |
+| `veo3-image-to-video` | Prompt-guided animation with photorealistic continuity |
+| `seedance-pro-i2v-fast` | Low-latency animation for rapid creative iteration |
+| `wan2.6-image-to-video` | Open-world scene animation with consistent lighting |
+| `kling-v3.0-4k-image-to-video` | 4K-resolution output for broadcast and premium content |
+
+## Audio
+
+- **`suno-create`** — Generate full songs from a text description
+- **`suno-remix`** — Reinterpret an existing track in a new style
+- **`suno-extend`** — Lengthen an audio clip while preserving its musical context
+- **`suno-generate-lyrics`** — Produce structured lyrics from a theme or concept
+- **`mmaudio-v2-text-to-audio`** — High-fidelity sound effects and ambient audio from text
+- **`minimax-speech-2.6-hd`** — Studio-quality, natural-sounding text-to-speech
+- **`minimax-speech-2.6-turbo`** — Low-latency TTS for real-time applications
+- **`minimax-voice-clone`** — Clone a voice from a short reference sample
+
+## Image enhancement
+
+- **`ai-background-remover`** — Clean background removal with edge-aware masking
+- **`topaz-image-upscale`** — AI-powered upscaling up to 4× with detail preservation
+- **`ai-image-face-swap`** — Realistic face replacement across source images
+- **`ai-skin-enhancer`** — Smooth and retouch skin tones while retaining natural texture
+- **`ai-object-eraser`** — Remove unwanted objects and intelligently fill the region
+- **`ai-product-shot`** — Composite products into polished, commercial-ready scenes
+- **`ai-image-extension`** — Outpaint beyond the original image borders
+- **`ai-anime-generator`** — Convert photos or prompts into anime-style artwork
+
+## Video editing
+
+- **`latent-sync`** — Synchronise lip movements to any audio track
+- **`creatify-lipsync`** — Commercial-grade lip-sync for marketing and social video
+- **`heygen-video-translate`** — Translate and dub video into multiple languages
+- **`topaz-video-upscale`** — Enhance video resolution and reduce compression artefacts
+- **`ai-captions`** — Auto-generate styled, on-brand captions for any video
+- **`runway-aleph-v2v`** — Style-transfer and creative video-to-video transformation
+- **`wan2.2-edit-video`** — Prompt-driven editing of existing video footage
+
+## 3D generation
+
+- **`tripo3d-h31-text-to-3d`** — Generate detailed 3D meshes from a text description
+- **`tripo3d-h31-multiview-to-3d`** — Reconstruct 3D models from multiple reference images
+- **`meshy-6-image-to-3d`** — Turn a single image into a textured 3D asset
+- **`meshy-6-multi-image-to-3d`** — High-accuracy 3D reconstruction from multiple angles
+
+## Explore & discover
+
+Try any model interactively — no code required — at [muapi.ai/playground](https://muapi.ai/playground). Adjust parameters, compare outputs side-by-side, and copy ready-to-run code snippets directly into your project.
+
+To retrieve the full, always-up-to-date model catalog programmatically, call the models endpoint (no API key required):
+
+```bash
+curl https://api.muapi.ai/api/v1/models
+```
+
+Each entry in the response includes the model name, supported input/output types, parameter schema, and `cost_per_call_usd` so you can build cost-aware model selection into your application.
+
+<Tip>
+  Test a model in the [playground](https://muapi.ai/playground) before wiring it into your code. The playground shows you the exact request body the API expects and lets you iterate on prompts without consuming production credits.
+</Tip>

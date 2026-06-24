@@ -1,0 +1,216 @@
+---
+title: "Video Editing API: Lipsync, Captions, and Style Transfer"
+sidebarTitle: "Video Editing"
+description: "Edit and enhance existing videos with AI lipsync, face swap, animated captions, translation, upscaling, watermark removal, and style transfer via the Muapi API."
+---
+
+Muapi's video editing endpoints let you transform existing video files without specialized post-production software. From syncing lip movements to an audio track, translating dialogue into 175+ languages, adding animated captions, or applying a full visual style transfer — each capability is accessible via the same async `POST https://muapi.ai/api/v1/{model}` pattern. Submit your request with a hosted video URL, receive a `request_id`, and poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` for the output.
+
+<Tip>
+  Need to upload a local video file first? Use `POST https://api.muapi.ai/api/v1/upload_file` with your file as multipart form data to get a hosted CDN URL. See the [File Upload API](/api-reference/file-upload-api) for details.
+</Tip>
+
+---
+
+## Lipsync
+
+Sync the lip movements in a video to a new audio track. Useful for dubbing, dialogue replacement, and avatar animation.
+
+**Models:** `latent-sync`, `creatify-lipsync`, `veed-lipsync`
+
+<ParamField body="video_url" type="string" required>
+  URL of the source video whose lip movements will be resynced.
+</ParamField>
+
+<ParamField body="audio_url" type="string" required>
+  URL of the audio file containing the target dialogue. Supported formats: mp3, wav, m4a.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/latent-sync \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/speaker.mp4",
+    "audio_url": "https://cdn.muapi.ai/uploads/new-dialogue.mp3"
+  }'
+```
+
+---
+
+## Video face swap
+
+`ai-video-face-swap` replaces the face of a person in a video with the face from a reference image, maintaining temporal consistency across frames.
+
+<ParamField body="video_url" type="string" required>
+  URL of the source video containing the face to replace.
+</ParamField>
+
+<ParamField body="face_url" type="string" required>
+  URL of a clear, front-facing image of the replacement face.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/ai-video-face-swap \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/video.mp4",
+    "face_url": "https://cdn.muapi.ai/uploads/new-face.jpg"
+  }'
+```
+
+<Warning>
+  Only use face swap with real people when you have their explicit consent. Creating non-consensual deepfake content may be illegal in your jurisdiction and violates Muapi's Terms of Service.
+</Warning>
+
+---
+
+## Animated captions
+
+`ai-captions` generates AI-powered animated captions from the spoken audio in your video. Supports 175+ languages and viral caption styles.
+
+<ParamField body="video_url" type="string" required>
+  URL of the video to caption.
+</ParamField>
+
+<ParamField body="language" type="string">
+  Language code for transcription and caption output (e.g. `"en"`, `"es"`, `"fr"`). Defaults to automatic detection.
+</ParamField>
+
+<ParamField body="style" type="string">
+  Visual style for the captions (e.g. `"viral"`, `"minimal"`, `"bold"`).
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/ai-captions \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/clip.mp4",
+    "language": "en",
+    "style": "viral"
+  }'
+```
+
+---
+
+## Video translation
+
+`heygen-video-translate` translates spoken dialogue in a video into a target language, re-rendering lip movements to match the new speech.
+
+<ParamField body="video_url" type="string" required>
+  URL of the source video to translate.
+</ParamField>
+
+<ParamField body="target_language" type="string" required>
+  Target language code (e.g. `"es"` for Spanish, `"ja"` for Japanese). Supports 175+ languages.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/heygen-video-translate \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/presentation.mp4",
+    "target_language": "es"
+  }'
+```
+
+<Note>
+  `heygen-video-translate` is priced at $0.05 per second of video. Check the [model catalog](/api-reference/models-catalog) or use the cost estimation endpoint before submitting long videos.
+</Note>
+
+---
+
+## Video upscaling
+
+Increase the resolution and perceived quality of existing video files using AI super-resolution.
+
+**Models:** `topaz-video-upscale`, `ai-video-upscaler-pro`
+
+<ParamField body="video_url" type="string" required>
+  URL of the video to upscale.
+</ParamField>
+
+<ParamField body="target_resolution" type="string">
+  Desired output resolution, e.g. `"1080p"`, `"4K"`. Defaults to 2× the source resolution.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/topaz-video-upscale \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/720p-clip.mp4",
+    "target_resolution": "4K"
+  }'
+```
+
+---
+
+## Watermark removal
+
+`sd-2-video-watermark-remover-pro` detects and removes watermarks, logos, and overlaid text from video frames using AI inpainting.
+
+<ParamField body="video_url" type="string" required>
+  URL of the video from which to remove watermarks.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/sd-2-video-watermark-remover-pro \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/watermarked.mp4"
+  }'
+```
+
+<Note>
+  Priced at $0.013 per second of video. Verify cost before processing long files using `POST /api/v1/models/sd-2-video-watermark-remover-pro/estimate-cost`.
+</Note>
+
+---
+
+## Visual style transfer
+
+`runway-aleph-v2v` transforms the entire visual style of a video while preserving the underlying motion and subject positioning. Use it to convert footage to a painted style, a different time period, or a cinematic look.
+
+<ParamField body="video_url" type="string" required>
+  URL of the source video to restyle.
+</ParamField>
+
+<ParamField body="style_prompt" type="string" required>
+  Text description of the target visual style, e.g. `"Studio Ghibli watercolor animation"`.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/runway-aleph-v2v \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/footage.mp4",
+    "style_prompt": "cinematic noir film grain with high contrast lighting"
+  }'
+```
+
+---
+
+## All video editing models
+
+| Model ID | Capability | Key parameters | Pricing |
+|---|---|---|---|
+| `latent-sync` | Lipsync | `video_url`, `audio_url` | Per second |
+| `creatify-lipsync` | Lipsync (high quality) | `video_url`, `audio_url` | Per second |
+| `veed-lipsync` | Lipsync (realistic) | `video_url`, `audio_url` | Per second |
+| `ai-video-face-swap` | Video face swap | `video_url`, `face_url` | Per second |
+| `ai-captions` | Animated captions | `video_url`, `language`, `style` | Per video |
+| `heygen-video-translate` | Video translation + lipsync | `video_url`, `target_language` | $0.05/sec |
+| `topaz-video-upscale` | AI super-resolution | `video_url`, `target_resolution` | Per second |
+| `ai-video-upscaler-pro` | AI upscaling | `video_url`, `target_resolution` | Per second |
+| `sd-2-video-watermark-remover-pro` | Watermark removal | `video_url` | $0.013/sec |
+| `runway-aleph-v2v` | Visual style transfer | `video_url`, `style_prompt` | Per second |
+
+<Tip>
+  All video editing jobs are asynchronous. Submit your request, save the returned `id`, and poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` every 5–10 seconds. See [Async Polling](/api-reference/async-polling) for a complete polling implementation.
+</Tip>

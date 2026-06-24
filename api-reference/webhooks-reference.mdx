@@ -1,0 +1,176 @@
+---
+title: "Webhooks Reference: Muapi Async Notification Payloads"
+sidebarTitle: "Webhooks Reference"
+description: "Pass a webhook query param to any Muapi generation endpoint to receive a POST notification on completion. Full payload schema, retry behavior, and best practices."
+---
+
+By default, Muapi generation calls are synchronous — your request blocks until the result is ready. For long-running tasks like video generation or complex workflows, webhooks let you fire-and-forget the request and receive a `POST` notification at your endpoint the moment processing finishes. This reference covers how to attach a webhook to any generation call, the exact payload you will receive, retry behavior, and recommendations for building reliable webhook consumers.
+
+---
+
+## Using Webhooks
+
+Append a `webhook` query parameter to any generation `POST` request. The value must be a publicly reachable URL that accepts `POST` requests.
+
+```
+POST https://api.muapi.ai/api/v1/{model}?webhook=https://yourapp.com/hooks/muapi
+```
+
+### Example — `flux-dev` with a webhook
+
+```bash
+curl -X POST "https://api.muapi.ai/api/v1/flux-dev?webhook=https://yourapp.com/hooks/muapi" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "A neon-lit Tokyo street at midnight, cinematic style",
+    "width": 1024,
+    "height": 1024
+  }'
+```
+
+The API responds immediately with an `execution_id` and `status: "running"`. When the generation finishes, Muapi sends a `POST` to your webhook URL with the full result payload.
+
+---
+
+## Webhook Payload Schema
+
+Muapi sends a JSON body to your webhook endpoint. The structure is the same whether the job succeeded or failed — only the `status` field and the presence of `outputs` vs. `error` differ.
+
+### Completed Payload
+
+```json
+{
+  "id": "exec_a1b2c3d4",
+  "status": "completed",
+  "outputs": [
+    "https://cdn.muapi.ai/results/exec_a1b2c3d4_0.png"
+  ],
+  "urls": {
+    "get": "https://api.muapi.ai/api/v1/status/exec_a1b2c3d4"
+  },
+  "has_nsfw_contents": false,
+  "created_at": "2025-01-20T14:05:00Z",
+  "executionTime": 4821,
+  "timings": {
+    "inference": 4103
+  }
+}
+```
+
+### Failed Payload
+
+```json
+{
+  "id": "exec_z9y8x7w6",
+  "status": "failed",
+  "outputs": [],
+  "urls": {
+    "get": "https://api.muapi.ai/api/v1/status/exec_z9y8x7w6"
+  },
+  "has_nsfw_contents": false,
+  "created_at": "2025-01-20T14:07:00Z",
+  "executionTime": 812,
+  "timings": {
+    "inference": 0
+  },
+  "error": "Model inference failed: prompt triggered safety filter."
+}
+```
+
+### Payload Fields
+
+<ResponseField name="id" type="string">
+  The unique execution ID for this job. Use this as an idempotency key to avoid processing the same event twice if your endpoint receives retries.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  The final job status. Either `"completed"` or `"failed"`.
+</ResponseField>
+
+<ResponseField name="outputs" type="array">
+  An array of CDN URLs pointing to the generated assets. Empty when `status` is `"failed"`.
+</ResponseField>
+
+<ResponseField name="urls.get" type="string">
+  A polling URL you can `GET` to retrieve the same result at any time after the job finishes.
+</ResponseField>
+
+<ResponseField name="has_nsfw_contents" type="boolean">
+  `true` if the safety classifier flagged any output in this job as potentially NSFW. Handle or filter accordingly before displaying results to end users.
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO 8601 timestamp of when the job was created.
+</ResponseField>
+
+<ResponseField name="executionTime" type="integer">
+  Total wall-clock time for the job in milliseconds, from queue entry to completion.
+</ResponseField>
+
+<ResponseField name="timings.inference" type="integer">
+  Time spent on model inference in milliseconds. This is a subset of `executionTime` and excludes queue wait time and post-processing.
+</ResponseField>
+
+<ResponseField name="error" type="string">
+  A human-readable error message. Present only when `status` is `"failed"`.
+</ResponseField>
+
+---
+
+## Retry Behavior
+
+If your webhook endpoint does not respond with a `2xx` status code within 10 seconds, Muapi considers the delivery attempt failed and retries automatically with exponential backoff:
+
+| Attempt | Delay after previous failure |
+|---|---|
+| 1st retry | 30 seconds |
+| 2nd retry | 2 minutes |
+| 3rd retry | 10 minutes |
+
+After three retries, the event is dropped. If you need to recover a missed result, use the `urls.get` polling URL present in every payload to fetch the job outcome at any time.
+
+---
+
+## Workflow Webhooks
+
+For multi-step workflows, pass `webhook_url` as a body parameter — not a query string — when calling `POST /api/workflow/{id}/run`:
+
+```bash
+curl -X POST https://api.muapi.ai/api/workflow/wf_abc/run \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inputs": {"prompt_node": "Sunset over the ocean"},
+    "webhook_url": "https://yourapp.com/hooks/muapi-workflows"
+  }'
+```
+
+Workflow webhooks can fire in two modes:
+
+- **On completion** — a single notification when the entire pipeline finishes, containing all terminal node outputs.
+- **Per-node** — a notification after each individual node completes, enabling real-time progress updates or parallel downstream processing.
+
+Configure the firing mode per-node inside the workflow definition in the Muapi dashboard.
+
+---
+
+## Best Practices
+
+<Steps>
+  <Step title="Return 2xx immediately">
+    Acknowledge the webhook as fast as possible — before any heavy processing. If your handler takes longer than 10 seconds to respond, Muapi will treat the delivery as failed and retry. Enqueue the payload for background processing and return `200 OK` right away.
+  </Step>
+  <Step title="Implement idempotency">
+    Use the `id` field as an idempotency key. Store processed execution IDs and skip duplicate deliveries. Retries will arrive with identical `id` values, so a simple database lookup is all you need to deduplicate.
+  </Step>
+  <Step title="Verify the source">
+    Restrict your webhook endpoint to accept requests only from Muapi's IP ranges, or validate a shared secret you embed in your webhook URL. Never expose sensitive logic to unauthenticated POST requests.
+  </Step>
+  <Step title="Handle both statuses">
+    Always check the `status` field before accessing `outputs`. A `"failed"` payload will have an empty `outputs` array — reading `outputs[0]` without checking will cause errors in your handler.
+  </Step>
+  <Step title="Use HTTPS endpoints only">
+    Muapi will only deliver webhooks to `https://` URLs. Plain `http://` endpoints are not supported. Use a service like ngrok or Cloudflare Tunnel during local development to expose a secure endpoint for testing.
+  </Step>
+</Steps>

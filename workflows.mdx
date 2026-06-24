@@ -1,0 +1,103 @@
+---
+title: "Build Multi-Model AI Pipelines with Muapi Workflows"
+sidebarTitle: "Workflows"
+description: "Create sophisticated multi-stage AI generation pipelines using Muapi's visual node editor or natural language chat. Chain image, video, audio, and utility nodes into a single execution graph."
+---
+
+Muapi Workflows let you chain any combination of models into a single, reusable execution graph. Instead of manually piping the output of one API call into the next, you define a directed graph of nodes once — either visually in the drag-and-drop editor or through natural language with the Agentic Workflow Architect — and Muapi handles orchestration, parallelism, and data passing every time the workflow runs.
+
+## Node types
+
+Every node in a workflow represents one processing step. Muapi provides six categories:
+
+**Text** — Calls a large language model or formats a prompt string. Use Text nodes to generate descriptive captions, rewrite user input, or produce structured data that downstream nodes consume.
+
+**Image** — Runs any image-generation or image-editing model available in the catalog. Accepts text prompts, image URLs, or dynamic references from upstream nodes as inputs, and emits one or more image URLs as outputs.
+
+**Video** — Applies motion synthesis or video effects. Accepts text prompts or image inputs and produces video file URLs. Supports both text-to-video and image-to-video models.
+
+**Audio** — Generates music, sound effects, or speech. Audio nodes can receive text prompts or reference audio URLs and emit audio file URLs ready for download or further processing.
+
+**Utility** — Infrastructure nodes that reshape data without calling an external model:
+- *Passthrough* — Forwards its input unchanged; useful for fanning data out to multiple branches.
+- *Concatenator* — Merges multiple string or array inputs into a single value before passing it on.
+
+**API** — Connects to third-party services directly from the graph:
+- *Straico* — Access Straico's LLM routing and prompt-augmentation endpoints.
+- *WaveSpeed* — Integrate WaveSpeed's accelerated inference for supported models.
+
+## Connecting nodes
+
+You connect nodes by drawing an edge from one node's output handle to another node's input handle. Handle names describe the data type they carry — for example, dragging from `imageOutput` on an Image node to `videoInput` on a Video node tells Muapi to pass the generated image URL as the video model's starting frame.
+
+For dynamic references inside node configuration fields, Muapi uses Jinja2 template syntax:
+
+```jinja
+{{ node_id.outputs[0].value }}
+```
+
+Replace `node_id` with the ID shown in the node's header panel. You can use these expressions in prompt fields, API parameter values, or Concatenator inputs to wire text data between nodes without drawing a visual edge.
+
+## Agentic Workflow Architect
+
+The Workflow Architect lets you describe a pipeline in plain English and generates the node graph for you. Open the chat panel in the workflow editor and type a goal:
+
+```
+Design a marketing pipeline that starts with a text prompt,
+creates a high-res image, then generates a 5s video.
+```
+
+The Architect selects appropriate models, configures node parameters, and connects the edges. You can refine the result conversationally:
+
+```
+Use flux-dev for the image step and kling-v2.6-pro-i2v for the video.
+Add a Text node before the image to rewrite the user's prompt in a cinematic style.
+```
+
+For broad or open-ended requests the Architect enters a planning phase, asking clarifying questions before generating the graph. This ensures the final workflow matches your intent rather than making arbitrary model choices.
+
+## Running a workflow manually
+
+Open the workflow in the editor and click **Run** in the top toolbar. Muapi executes each node in dependency order, streaming status updates into the editor as nodes complete. You can also test individual nodes in isolation by hovering over a node and clicking the **Test node** button — this runs just that step using its current configuration and sample inputs, without triggering the full graph.
+
+## Running via API
+
+Trigger any saved workflow programmatically by sending a POST request to the workflow run endpoint:
+
+```bash
+curl -X POST https://api.muapi.ai/api/workflow/{workflow_id}/run \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inputs": {
+      "user_prompt": "A neon-lit Tokyo street at midnight, photorealistic"
+    },
+    "webhook_url": "https://your-server.com/hooks/muapi"
+  }'
+```
+
+Replace `{workflow_id}` with the ID from the workflow editor URL. The `inputs` object maps to the workflow's declared input variables. Provide `webhook_url` to receive a POST notification when execution completes instead of polling.
+
+**Response:**
+
+```json
+{
+  "execution_id": "exec_xyz789",
+  "status": "running"
+}
+```
+
+Use `execution_id` to poll for results or match it against incoming webhook payloads.
+
+## CLI workflow commands
+
+The Muapi CLI exposes a full suite of workflow commands for scripting and local development:
+
+| Command | Description |
+|---|---|
+| `muapi workflow discover --output-json` | List all workflows as a JSON array |
+| `muapi workflow get <id> --output-json` | Retrieve the full schema for a specific workflow |
+| `muapi workflow run-interactive <id>` | Run a workflow with step-by-step guided prompts |
+| `muapi workflow create "DESCRIPTION" --view` | Generate a new workflow from a natural language description and open it in the editor |
+
+See the [CLI commands reference](/cli/commands) for installation instructions and a complete flag listing, or the [Workflows API reference](/api-reference/workflows-api) for the full set of REST endpoints including listing, updating, and deleting workflows.

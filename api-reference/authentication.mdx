@@ -1,0 +1,121 @@
+---
+title: "API Key Authentication Reference for Muapi REST API"
+sidebarTitle: "Authentication"
+description: "Pass your Muapi API key in the x-api-key header on every REST API request. Sandbox keys return mock data instantly for free during development."
+---
+
+Every request to the Muapi REST API must include a valid API key. Unlike Bearer token schemes, Muapi uses a dedicated `x-api-key` header — no `Authorization` prefix required. You can generate and manage keys from the [API Keys](https://muapi.ai/dashboard/keys) section of the dashboard. Keys are long-lived until you explicitly revoke them, so treat them as secrets: never commit them to source control or expose them in client-side code.
+
+## Required Header
+
+Include the following header on every request:
+
+```
+x-api-key: YOUR_API_KEY
+```
+
+There is no additional prefix or encoding. The value is your raw API key string exactly as it appears in the dashboard.
+
+## Code Examples
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://muapi.ai/api/v1/flux-dev \
+  --header "Content-Type: application/json" \
+  --header "x-api-key: YOUR_API_KEY" \
+  --data '{
+    "prompt": "A photorealistic mountain landscape at sunset"
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://muapi.ai/api/v1/flux-dev",
+    headers={
+        "Content-Type": "application/json",
+        "x-api-key": "YOUR_API_KEY",
+    },
+    json={
+        "prompt": "A photorealistic mountain landscape at sunset",
+    },
+)
+
+data = response.json()
+print(data["id"])  # e.g. "req_abc123"
+```
+
+```javascript JavaScript
+const response = await fetch("https://muapi.ai/api/v1/flux-dev", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "x-api-key": "YOUR_API_KEY",
+  },
+  body: JSON.stringify({
+    prompt: "A photorealistic mountain landscape at sunset",
+  }),
+});
+
+const data = await response.json();
+console.log(data.id); // e.g. "req_abc123"
+```
+
+```typescript TypeScript
+interface GenerationResponse {
+  id: string;
+  status: "pending" | "processing" | "completed" | "failed";
+}
+
+const response = await fetch("https://muapi.ai/api/v1/flux-dev", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "x-api-key": "YOUR_API_KEY",
+  },
+  body: JSON.stringify({
+    prompt: "A photorealistic mountain landscape at sunset",
+  }),
+});
+
+const data: GenerationResponse = await response.json();
+console.log(data.id); // e.g. "req_abc123"
+```
+
+</CodeGroup>
+
+## Sandbox Mode
+
+Muapi provides sandbox API keys for development and testing. Sandbox keys return a response with the same structure as a live response — including a valid `id`, `status`, and placeholder `outputs` URLs — but they do not run any model inference and do not consume credits.
+
+<Tip>
+  Use a sandbox key during local development and CI pipelines to validate your request format, polling logic, and output handling without spending credits. Switch to a live key only in your production environment.
+</Tip>
+
+Sandbox keys are identified by a **Sandbox** badge next to the key name in the dashboard. Placeholder output URLs in sandbox responses point to static sample assets so you can test your download and rendering code end-to-end.
+
+## Key Management Endpoints
+
+You can programmatically create, list, and delete API keys using the management endpoints on `api.muapi.ai`.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/v1/keys` | List all API keys on your account |
+| `POST` | `/api/v1/keys` | Create a new API key |
+| `DELETE` | `/api/v1/keys/{id}` | Delete an API key by its ID |
+
+All key management requests must themselves be authenticated with an existing valid API key in the `x-api-key` header.
+
+## Authentication Errors
+
+| Code | Cause | Resolution |
+|---|---|---|
+| `401` | The `x-api-key` header is missing, empty, or malformed | Ensure the header is present and contains your full key with no extra whitespace |
+| `403` | The key has been revoked, expired, or lacks permission for the requested resource | Generate a new key in the dashboard or check that the key has the required scopes |
+
+<Warning>
+  Rotating a compromised key does not automatically invalidate in-flight jobs started with the old key. Revoke the old key immediately in the dashboard, then issue a new one.
+</Warning>

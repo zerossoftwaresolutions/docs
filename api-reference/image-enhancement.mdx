@@ -1,0 +1,199 @@
+---
+title: "Image Enhancement API: Upscale, Remove Background, and More"
+sidebarTitle: "Image Enhancement"
+description: "Enhance images with AI upscaling, background removal, face swap, skin retouching, object erasing, and product shot generation via the Muapi enhancement endpoints."
+---
+
+Muapi's image enhancement endpoints let you post-process and transform existing images without writing any computer-vision code. Whether you need a clean transparent background for an e-commerce listing, a 4× upscale for print, a face swap for a creative project, or a studio-quality product photo, each capability is available as a dedicated model ID on the same `POST https://muapi.ai/api/v1/{model}` endpoint you already use for generation. All jobs are asynchronous — submit your image URL, receive a job ID, and poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` for the result.
+
+<Tip>
+  Need to upload an image first? Use `POST https://api.muapi.ai/api/v1/upload_file` with your file as multipart form data. The response returns a `url` field you can pass to any enhancement model.
+</Tip>
+
+---
+
+## Background removal
+
+`ai-background-remover` isolates the subject of a photo and removes the background, returning a PNG with a transparent alpha channel. Works on people, products, animals, and objects.
+
+<ParamField body="image_url" type="string" required>
+  A publicly accessible URL of the source image. Supported formats: JPEG, PNG, WebP.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/ai-background-remover \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/product-photo.jpg"
+  }'
+```
+
+The output is a PNG file with full transparency where the background was. You can composite it over any colour or scene.
+
+---
+
+## Image upscaling
+
+`topaz-image-upscale` uses Topaz Labs AI to enlarge images while preserving and recovering fine detail. Suitable for printing, archiving, and enhancing low-resolution assets.
+
+<ParamField body="image_url" type="string" required>
+  URL of the image to upscale.
+</ParamField>
+
+<ParamField body="scale" type="string">
+  Upscale factor. Accepted values: `"2x"` or `"4x"`. Defaults to `"2x"`.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/topaz-image-upscale \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/low-res-photo.jpg",
+    "scale": "4x"
+  }'
+```
+
+---
+
+## Face swap
+
+`ai-image-face-swap` replaces the face in a target image with the face from a source image. Common uses include creative compositing, entertainment content, and personalised marketing assets.
+
+<ParamField body="source_image_url" type="string" required>
+  URL of the image containing the face you want to transplant into the target.
+</ParamField>
+
+<ParamField body="target_image_url" type="string" required>
+  URL of the image whose face will be replaced.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/ai-image-face-swap \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "source_image_url": "https://cdn.muapi.ai/uploads/source-face.jpg",
+    "target_image_url": "https://cdn.muapi.ai/uploads/target-portrait.jpg"
+  }'
+```
+
+<Warning>
+  Only use face swap with images of real people when you have their explicit consent. Creating non-consensual deepfakes may be illegal in your jurisdiction and violates Muapi's Terms of Service. You are solely responsible for the content you generate.
+</Warning>
+
+---
+
+## Skin enhancement
+
+`ai-skin-enhancer` applies intelligent retouching to portrait photos — smoothing skin texture, reducing blemishes, and improving overall complexion — while preserving natural-looking detail and facial structure.
+
+<ParamField body="image_url" type="string" required>
+  URL of the portrait image to retouch.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/ai-skin-enhancer \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/portrait.jpg"
+  }'
+```
+
+---
+
+## Object removal
+
+`ai-object-eraser` removes unwanted objects, people, or imperfections from a photo and fills the gap with a contextually coherent background using inpainting.
+
+<ParamField body="image_url" type="string" required>
+  URL of the image containing the object to remove.
+</ParamField>
+
+<ParamField body="mask_url" type="string">
+  URL of a binary mask image (white pixels = area to erase, black = keep). Provide either `mask_url` or `prompt`, not both.
+</ParamField>
+
+<ParamField body="prompt" type="string">
+  A plain-language description of the object to remove, for example `"the telephone pole on the left"`. Used when no mask is provided.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/ai-object-eraser \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/street-photo.jpg",
+    "prompt": "the parked car in the foreground"
+  }'
+```
+
+---
+
+## Product photography
+
+`ai-product-shot` transforms a plain product photo into a studio-quality shot with a polished, commercially appropriate background. Ideal for e-commerce listings, ad creatives, and marketing materials.
+
+<ParamField body="image_url" type="string" required>
+  URL of the product image. Works best with a clean or transparent background; use `ai-background-remover` first if needed.
+</ParamField>
+
+<ParamField body="background_prompt" type="string">
+  Optional description of the desired background scene or setting, for example `"minimalist white marble surface with soft studio lighting"`.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/ai-product-shot \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/sneaker.png",
+    "background_prompt": "clean white studio with subtle shadow, professional product photography"
+  }'
+```
+
+---
+
+## Image extension
+
+`ai-image-extension` performs AI outpainting — expanding the canvas of an image in a specified direction and generating coherent content to fill the new area. Use it to change aspect ratios or add context around a subject.
+
+<ParamField body="image_url" type="string" required>
+  URL of the source image to extend.
+</ParamField>
+
+<ParamField body="direction" type="string" required>
+  The direction to extend. One of `"left"`, `"right"`, `"up"`, or `"down"`.
+</ParamField>
+
+<ParamField body="extend_pixels" type="integer" required>
+  Number of pixels to add in the specified direction.
+</ParamField>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/ai-image-extension \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/landscape.jpg",
+    "direction": "right",
+    "extend_pixels": 512
+  }'
+```
+
+---
+
+## All enhancement models
+
+| Model ID | Capability | Key inputs | Output format |
+|---|---|---|---|
+| `ai-background-remover` | Background removal | `image_url` | PNG (transparent) |
+| `topaz-image-upscale` | AI upscaling | `image_url`, `scale` | JPEG / PNG |
+| `ai-image-face-swap` | Face swap | `source_image_url`, `target_image_url` | JPEG |
+| `ai-skin-enhancer` | Skin retouching | `image_url` | JPEG |
+| `ai-object-eraser` | Object / blemish removal | `image_url`, `mask_url` or `prompt` | JPEG / PNG |
+| `ai-product-shot` | Product photography | `image_url`, `background_prompt` | JPEG |
+| `ai-image-extension` | Outpainting | `image_url`, `direction`, `extend_pixels` | JPEG / PNG |
+| `topaz-image-upscale` | High-fidelity enlarge | `image_url`, `scale` | JPEG / PNG |

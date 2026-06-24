@@ -1,0 +1,156 @@
+---
+title: "Muapi Agent Skills and Workflow Recipes Reference"
+sidebarTitle: "Agent Skills"
+description: "Use atomic agent skills to give your Muapi agents specific capabilities, and discover public workflow recipes that chain multiple models into named pipelines for AI coding assistants."
+---
+
+Muapi exposes two distinct levels of reusable AI capability under the "skills" umbrella. The first level is **atomic agent skills** — discrete abilities such as web search or code execution that you attach to an agent so it can invoke them during a conversation. The second level is **public workflow recipes** — named, multi-step pipelines that chain several Muapi endpoints together and are designed to be consumed directly by AI coding assistants or automated toolchains; they require no authentication to discover and come with rich metadata including trigger phrases, expected inputs, and credit estimates.
+
+## Atomic agent skills
+
+Atomic skills are the building blocks of an agent's capability set. Retrieve the full list from the agents service:
+
+```bash
+curl https://api.muapi.ai/agents/skills \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+**Example response:**
+
+```json
+[
+  {
+    "id": "web_search",
+    "name": "Web Search",
+    "description": "Search the web for current information and return summarised results.",
+    "category": "utility"
+  },
+  {
+    "id": "code_exec",
+    "name": "Code Execution",
+    "description": "Write and execute Python code snippets in a sandboxed environment.",
+    "category": "utility"
+  },
+  {
+    "id": "flux-dev-image",
+    "name": "Flux Dev Image Generation",
+    "description": "Generate a high-quality image using the flux-dev model.",
+    "category": "image"
+  }
+]
+```
+
+Reference a skill by its `id` value in the `skill_ids` array when you create or update an agent:
+
+```bash
+curl -X POST https://api.muapi.ai/agents \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Research Assistant",
+    "system_prompt": "You research topics thoroughly and produce clear, cited summaries.",
+    "skill_ids": ["web_search", "code_exec"]
+  }'
+```
+
+## Public workflow recipes
+
+Public workflow recipes are pre-built pipeline definitions available to anyone — no API key required. Each recipe describes a complete multi-model workflow: what it does, which prompts trigger it, what inputs it expects, and how many credits it typically consumes. They are designed to be ingested by AI coding assistants (such as GitHub Copilot, Cursor, or Claude) so the assistant can execute the full pipeline on behalf of a developer by following the recipe's instructions.
+
+Discover all available recipes:
+
+```bash
+curl https://api.muapi.ai/api/v1/agent-skills
+```
+
+**Example response:**
+
+```json
+[
+  {
+    "name": "storyboard",
+    "description": "Generate a visual storyboard from a narrative script. Produces one keyframe image per scene beat.",
+    "triggers": [
+      "create a storyboard",
+      "visualise my script",
+      "generate storyboard frames"
+    ],
+    "inputs": {
+      "script": "The narrative text to storyboard",
+      "style": "Visual style, e.g. cinematic, anime, sketch (optional)"
+    },
+    "estimated_credits": 25
+  }
+]
+```
+
+To fetch the full recipe body for a specific skill, call the detail endpoint by name:
+
+```bash
+curl https://api.muapi.ai/api/v1/agent-skills/storyboard
+```
+
+**Example response:**
+
+```json
+{
+  "name": "storyboard",
+  "description": "Generate a visual storyboard from a narrative script.",
+  "body": "## Storyboard Generator\n\nYou are a storyboard artist. When the user provides a script:\n\n1. Split the script into scene beats (aim for one beat per major action or location change).\n2. For each beat, call `POST https://muapi.ai/api/v1/flux-dev` with a descriptive prompt capturing the scene composition, lighting, and character positions.\n3. Return the images in order with a one-sentence caption per frame.\n\n### Inputs\n- `script` (required): The full narrative text.\n- `style` (optional, default `cinematic`): Visual style applied to all frames.\n\n### Credit estimate\n~25 credits for a 5-scene storyboard using flux-dev.",
+  "triggers": ["create a storyboard", "visualise my script"],
+  "inputs": {
+    "script": "The narrative text to storyboard",
+    "style": "Visual style (optional)"
+  },
+  "estimated_credits": 25
+}
+```
+
+The `body` field contains markdown instructions written for an AI agent or coding assistant. It explains exactly which Muapi endpoints to call, in what order, and with what parameters — so the assistant can execute the recipe without any additional context.
+
+## Using recipes in AI coding assistants
+
+<Steps>
+  <Step title="Discover available recipes">
+    Call the public skills endpoint to see every recipe and its trigger phrases. No API key is needed, so you can safely call this from a CI environment or include it in an onboarding script.
+
+    ```bash
+    curl https://api.muapi.ai/api/v1/agent-skills
+    ```
+  </Step>
+
+  <Step title="Fetch the recipe body">
+    Once you've identified the recipe you need, retrieve its full `body` and inject it into your AI assistant's system prompt or context window.
+
+    ```bash
+    curl https://api.muapi.ai/api/v1/agent-skills/storyboard
+    ```
+
+    Parse the `body` field from the JSON response and pass it to your assistant as instructions.
+  </Step>
+
+  <Step title="Execute using the Muapi REST API">
+    Follow the steps in the recipe body to call the relevant Muapi endpoints, passing your `x-api-key` with each request. The recipe specifies the exact endpoint URLs, request shapes, and expected outputs — your assistant simply executes them in order.
+
+    ```bash
+    curl -X POST https://muapi.ai/api/v1/storyboard \
+      -H "x-api-key: YOUR_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "script": "INT. COFFEE SHOP - MORNING. Maya sits alone, nursing an espresso...",
+        "style": "cinematic"
+      }'
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Install the [Muapi CLI](/cli/commands) to explore and run recipes from your terminal without writing any HTTP code. Run `muapi workflow discover` to list all available recipes alongside their descriptions and credit estimates.
+</Tip>
+
+## Available recipe examples
+
+- **`storyboard`** — Turn a narrative script into a sequence of keyframe images, one per scene beat.
+- **`action-figure-generator`** — Transform a photo or description of a person into a stylised action-figure product render.
+- **`3d-logo-animation`** — Take a flat logo image and produce a looping 3D animated version suitable for intros and overlays.
+- **`product-to-cinematic-ad`** — Composite a product photo into a fully produced, cinema-grade advertisement video complete with motion, lighting, and background music.

@@ -1,0 +1,74 @@
+---
+title: "Create Consistent Cinematic Content with Muapi Storyboarding"
+sidebarTitle: "Storyboarding"
+description: "Use Muapi's Storyboarding feature to maintain consistent character appearance and scene identity across multiple AI-generated keyframes for episodic or branded content."
+---
+
+One of the hardest challenges in generative AI content production is consistency — generating a character in one frame and having them look recognizably the same two frames later. Without a dedicated system, small differences in prompt wording or seed values produce entirely different faces, costumes, and environments across what should feel like a continuous story. Muapi's Storyboarding feature solves this by treating a series of keyframes as a single coherent production, persisting identity, style, and setting across every generated image.
+
+## What storyboarding provides
+
+Storyboarding gives you three layers of cross-frame consistency:
+
+- **Character persistence** — a character's face, build, costume, and distinguishing features stay stable across every keyframe, no matter how the pose or expression changes.
+- **Scene consistency** — backgrounds, lighting direction, color palette, and environmental details remain coherent from scene to scene, so the world feels real and continuous.
+- **Long-form support** — the system scales to multi-episode series and branded content runs, making it suitable for animated shorts, marketing narratives, and product storytelling.
+
+## Using the storyboard recipe
+
+The quickest way to generate a storyboard is through the pre-built agent skill endpoint. Send a `GET` request to discover the available inputs:
+
+```bash cURL
+curl https://api.muapi.ai/api/v1/agent-skills/storyboard \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+Then submit your storyboard job with a `POST`:
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/agent-skills/storyboard \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "premise": "A young botanist discovers a glowing plant deep in an ancient rainforest and must protect it from a mining corporation",
+    "scenes": 6,
+    "style": "cinematic concept art, warm golden lighting, lush greens"
+  }'
+```
+
+Muapi returns a job ID. Poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` until `status` is `completed`. The `outputs` array contains URLs for each generated keyframe in scene order.
+
+## Inputs reference
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `premise` | string | Yes | The overall story concept. Include the main character, setting, and central conflict. The more specific this is, the more coherent the output will be. |
+| `scenes` | integer | No (default: `6`) | The number of keyframes to generate. Higher values produce more granular story breakdowns. |
+| `style` | string | No | A visual style directive applied consistently across all frames — e.g. `"watercolor illustration"`, `"dark cyberpunk"`, `"photorealistic 8K"`. |
+
+## Custom storyboarding workflows
+
+The agent skill endpoint provides a fast path for standard storyboards, but for full creative control you can build a custom workflow that chains together image generation models, consistency nodes, and post-processing steps. This lets you swap in specific image models, apply style transfer between frames, or inject VFX at selected keyframes.
+
+See the [Workflows guide](/workflows) for instructions on building multi-step pipelines with branching and conditional logic.
+
+## Character training
+
+For repeating characters across multiple projects — not just a single storyboard — train a persistent character model using `sd-2-omni-reference-train`. Provide a reference photo of your character and Muapi trains a lightweight adapter that you can reference by ID in any future generation job.
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/sd-2-omni-reference-train \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "reference_image_url": "https://cdn.muapi.ai/uploads/character-reference.png",
+    "character_name": "botanist-protagonist",
+    "description": "Young woman, early 30s, dark curly hair, khaki field gear, round wire-frame glasses"
+  }'
+```
+
+Training returns a `character_id` you include in subsequent storyboard or generation requests to lock in the character's appearance.
+
+<Tip>
+  Train your character model before you start generating content — not after. Establishing the character reference early ensures every frame in your storyboard, including the very first, draws from the same consistent identity.
+</Tip>

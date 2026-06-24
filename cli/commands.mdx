@@ -1,0 +1,155 @@
+---
+title: "Muapi CLI Command Reference: Auth, Workflows, and MCP"
+sidebarTitle: "Commands"
+description: "Complete reference for all muapi-cli commands: authentication, workflow discovery and execution, MCP server startup, account management, and API key operations."
+---
+
+This page documents every command available in `muapi-cli`. Commands are grouped by area: authentication, workflows, the MCP server, and account management. Each section includes a reference table followed by practical code examples you can copy directly into your terminal or scripts.
+
+## Authentication Commands
+
+Use the `muapi auth` commands to configure credentials, check your current login state, or remove stored credentials from your machine.
+
+| Command | Description |
+|---|---|
+| `muapi auth login` | Interactive login via browser or prompt |
+| `muapi auth configure --api-key KEY` | Configure an API key directly |
+| `muapi auth status` | Show the current authentication status |
+| `muapi auth logout` | Remove all stored credentials |
+
+<CodeGroup>
+
+```bash Interactive login
+muapi auth login
+```
+
+```bash Direct API key configuration
+muapi auth configure --api-key "YOUR_KEY"
+```
+
+</CodeGroup>
+
+<Note>
+  You can also authenticate on a per-call basis using the global `--api-key` flag, which overrides the stored configuration for that single invocation.
+</Note>
+
+## Workflow Commands
+
+The `muapi workflow` commands let you discover saved workflows, inspect their schemas, run them interactively, and create new ones from a natural language description.
+
+| Command | Description |
+|---|---|
+| `muapi workflow discover` | List all your saved workflows |
+| `muapi workflow discover --output-json` | JSON output for LLM agents and scripts |
+| `muapi workflow get <id>` | Get full details for a specific workflow |
+| `muapi workflow get <id> --output-json` | JSON schema of the workflow for agents |
+| `muapi workflow run-interactive <id>` | Run a workflow with guided input prompts |
+| `muapi workflow create "DESC"` | Create a new workflow from a description |
+| `muapi workflow create "DESC" --view` | Create a workflow and open it in the browser |
+
+<CodeGroup>
+
+```bash Discover workflows
+# List all saved workflows
+muapi workflow discover
+
+# Machine-readable JSON output for scripts and AI agents
+muapi workflow discover --output-json
+```
+
+```bash Inspect a workflow
+# View workflow details by ID
+muapi workflow get wf_abc123
+
+# Retrieve the JSON schema (useful for agents and automation)
+muapi workflow get wf_abc123 --output-json
+```
+
+```bash Run a workflow interactively
+# The CLI prompts you for each required input
+muapi workflow run-interactive wf_abc123
+```
+
+```bash Create a workflow
+# Generate a new workflow from a natural language description
+muapi workflow create "Summarise a PDF and extract key action items"
+
+# Create and immediately open the workflow editor in your browser
+muapi workflow create "Transcribe audio and translate to Spanish" --view
+```
+
+</CodeGroup>
+
+## MCP Server Commands
+
+The `muapi mcp` commands manage the local Model Context Protocol server that connects Muapi to AI coding assistants.
+
+| Command | Description |
+|---|---|
+| `muapi mcp serve` | Start the stdio MCP server |
+
+Start the server with:
+
+```bash
+muapi mcp serve
+```
+
+To register the server with Claude Code so it starts automatically, run:
+
+```bash
+claude mcp add muapi -e MUAPI_API_KEY=YOUR_KEY -- muapi mcp serve
+```
+
+This registers `muapi mcp serve` as a named MCP server in Claude Code, passing your API key as an environment variable. Claude Code will launch the process on demand and communicate over stdio.
+
+For full setup instructions — including Cursor and Windsurf configuration — see the [MCP Server integration guide](/integrations/mcp-server).
+
+## Account Commands
+
+Use the `muapi account` and `muapi keys` commands to monitor your credit balance and manage programmatic API keys.
+
+| Command | Description |
+|---|---|
+| `muapi account balance` | Check your current credit balance |
+| `muapi keys list` | List all API keys on your account |
+| `muapi keys create` | Create a new API key |
+| `muapi keys delete <id>` | Delete an API key by ID |
+
+```bash
+# Check remaining credits
+muapi account balance
+
+# List all API keys
+muapi keys list
+
+# Create a new API key
+muapi keys create
+
+# Delete a specific API key
+muapi keys delete key_abc123
+```
+
+<Warning>
+  Deleting an API key is permanent and cannot be undone. Any application or script using the deleted key will immediately lose access to the Muapi API. Make sure to rotate dependent services to a new key before deleting the old one.
+</Warning>
+
+## Global Flags
+
+These flags are available on every `muapi-cli` command.
+
+| Flag | Description |
+|---|---|
+| `--output-json` | Return machine-readable JSON instead of formatted text |
+| `--help` | Display help and usage examples for the command |
+| `--api-key KEY` | Override the configured API key for this single call |
+
+```bash
+# Override the stored API key for a single command
+muapi workflow discover --api-key "sk_temp_key_123"
+
+# Get JSON output for use in a script
+muapi workflow get wf_abc123 --output-json | jq '.inputs'
+
+# Display help for a specific command
+muapi workflow run-interactive --help
+```

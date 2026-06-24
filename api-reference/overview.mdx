@@ -1,0 +1,109 @@
+---
+title: "Muapi REST API Overview: Base URLs and Request Format"
+sidebarTitle: "Overview"
+description: "The Muapi REST API provides programmatic access to 100+ AI models over HTTPS. All generation is asynchronous — submit a job and poll for results using your request ID."
+---
+
+The Muapi REST API gives you programmatic access to over 100 generative AI models — including image, video, and audio models — over standard HTTPS. Every request is authenticated with an API key passed in a request header, and every generation call is asynchronous: you submit a job, receive a request ID immediately, and poll a separate endpoint to retrieve the result when it is ready. This design keeps your requests fast and non-blocking regardless of how long the underlying model takes to run.
+
+## Base URLs
+
+Different services live under different base URLs. Use the correct one for each operation.
+
+| Service | Base URL |
+|---|---|
+| Generation | `https://muapi.ai/api/v1/` |
+| Predictions (polling) | `https://api.muapi.ai/api/v1/` |
+| Agents | `https://api.muapi.ai/agents/` |
+| Workflows | `https://api.muapi.ai/api/workflow/` |
+
+<Note>
+  Generation requests (POST to start a job) go to `muapi.ai`, while polling, model listing, and account endpoints go to `api.muapi.ai`. Keep this distinction in mind when constructing request URLs.
+</Note>
+
+## Request Format
+
+All request bodies must be JSON. Set the `Content-Type` header to `application/json` and authenticate every request with your API key in the `x-api-key` header.
+
+```bash cURL
+curl --request POST \
+  --url https://muapi.ai/api/v1/{endpoint} \
+  --header "Content-Type: application/json" \
+  --header "x-api-key: YOUR_API_KEY" \
+  --data '{
+    "param": "value"
+  }'
+```
+
+Replace `{endpoint}` with the model-specific path (for example, `flux-dev` or `stable-diffusion-xl`). Each model's reference page documents its required and optional parameters.
+
+See [Authentication](/api-reference/authentication) for full details on API keys, sandbox mode, and key management.
+
+## Async Pattern
+
+Muapi generation is fully asynchronous. When you POST to a generation endpoint, the API returns a job ID and a status of `processing` within milliseconds — the model has not finished yet.
+
+**Submit response**
+
+```json
+{
+  "id": "req_abc123",
+  "status": "processing"
+}
+```
+
+Store the `id` value. You then poll the predictions endpoint with that ID until the status changes to `completed` or `failed`.
+
+**Completed response**
+
+```json
+{
+  "id": "req_abc123",
+  "status": "completed",
+  "outputs": [
+    "https://cdn.muapi.ai/results/req_abc123/output_0.png"
+  ],
+  "has_nsfw_contents": [false],
+  "executionTime": 8412,
+  "timings": {
+    "inference": 7930
+  }
+}
+```
+
+The `outputs` array contains CDN URLs for the generated assets. URLs are available for download immediately once the job completes. See [Async Polling](/api-reference/async-polling) for a full polling loop and recommended intervals.
+
+## Job Status Values
+
+| Status | Meaning |
+|---|---|
+| `pending` | Queued, not yet started |
+| `processing` | Generation in progress |
+| `completed` | Done — outputs are available |
+| `failed` | Error — check the `error` field |
+
+When a job has a `failed` status, the response includes an `error` field with a human-readable message describing what went wrong.
+
+## HTTP Error Codes
+
+| Code | Meaning |
+|---|---|
+| `400` | Bad request — invalid parameters |
+| `401` | Unauthorized — missing or invalid API key |
+| `402` | Payment required — insufficient credits |
+| `403` | Forbidden — key revoked or lacks permissions |
+| `404` | Not found |
+| `429` | Rate limit exceeded |
+| `500` | Server error — retry with exponential backoff |
+
+<Warning>
+  A `402` response means your account has insufficient credits to run the requested job. Top up your balance in the dashboard before retrying.
+</Warning>
+
+## Rate Limits
+
+Each plan includes a per-minute and per-day request limit. When you exceed your limit, the API returns a `429` response with a `Retry-After` header indicating how many seconds to wait. Check your current plan's limits in the [dashboard](https://muapi.ai/dashboard).
+
+## Idempotency
+
+Generation calls are **not idempotent**. Every POST to a generation endpoint starts a new job and consumes credits, even if you send an identical request body. Always save the `id` returned from each submission so you can retrieve the result without re-running the job. If you need to retry a failed network request, poll for the original ID first before submitting again.

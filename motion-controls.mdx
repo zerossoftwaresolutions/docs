@@ -1,0 +1,79 @@
+---
+title: "Control Camera Motion in AI Video Generation with Muapi"
+sidebarTitle: "Motion Controls"
+description: "Specify precise camera movements, zooms, pans, and subject motion in your Muapi AI-generated videos using supported motion control models and parameters."
+---
+
+By default, AI video models choose their own camera behavior — which works well for many prompts but leaves you without fine-grained control over the final composition. Muapi's motion control parameters let you specify exactly how the camera moves through a scene, how fast subjects rotate or travel, and whether the pacing should accelerate or hold steady. The result is predictable, director-level camera choreography in every generated clip.
+
+## What motion controls enable
+
+Motion controls give you authority over three categories of movement:
+
+- **Camera movements** — define the path and angle of the virtual camera: zoom in or out, pan horizontally, tilt vertically, or execute a full orbital arc around the subject.
+- **Subject motion** — control how the primary subject behaves: rotation speed, direction of travel, and trajectory through the frame.
+- **Speed ramps** — adjust the pacing of the motion across the duration of the clip, creating slow-in, slow-out, or constant-speed movement profiles.
+
+## Supported models
+
+<CardGroup cols={2}>
+  <Card title="kling-v2.6-pro-motion-control" icon="camera">
+    The most capable motion control model. Supports precise `camera_control` parameters for zoom, pan, tilt, and orbit alongside subject-level motion directives.
+  </Card>
+  <Card title="kling-v3.0-4k-image-to-video" icon="film">
+    Generates 4K ultra-resolution video from a source image with motion control support. Choose this model when output resolution is critical.
+  </Card>
+  <Card title="luma-flash-reframe" icon="crop">
+    Adjusts and expands aspect ratio intelligently. Accepts reframe direction and padding preferences to control how new frame area is filled.
+  </Card>
+  <Card title="ideogram-v3-reframe" icon="frame">
+    Applies intelligent reframing with fine-grained positional control over where the subject is anchored within the new frame dimensions.
+  </Card>
+</CardGroup>
+
+## Example API call
+
+The request below sends an image to `kling-v2.6-pro-motion-control` and instructs the camera to perform a slow zoom-in:
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/kling-v2.6-pro-motion-control \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/mountain-scene.jpg",
+    "prompt": "A misty mountain valley at dawn, birds flying in the distance",
+    "duration": 5,
+    "camera_control": {
+      "type": "zoom_in",
+      "speed": 0.5
+    }
+  }'
+```
+
+The `speed` value is a normalized float between `0.0` (very slow) and `1.0` (maximum speed). A value of `0.5` produces a comfortable, cinematic zoom.
+
+Poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` with the returned job ID until `status` is `completed`.
+
+## Motion parameter reference
+
+Use the `camera_control.type` field to select the camera move. All types accept an optional `speed` float.
+
+| `type` value | Camera behavior |
+|--------------|----------------|
+| `zoom_in` | Moves the virtual camera forward toward the subject |
+| `zoom_out` | Pulls the virtual camera back away from the subject |
+| `pan_left` | Sweeps the camera horizontally to the left |
+| `pan_right` | Sweeps the camera horizontally to the right |
+| `tilt_up` | Rotates the camera upward on its horizontal axis |
+| `tilt_down` | Rotates the camera downward on its horizontal axis |
+| `orbit` | Arcs the camera around the subject in a circular path |
+
+You can combine a `type` with `speed` and an optional `easing` field (`"linear"`, `"ease_in"`, `"ease_out"`, or `"ease_in_out"`) to fine-tune the motion curve.
+
+## Interactive playground
+
+Before embedding motion controls into your application, test them visually at [muapi.ai/motion-controls](https://muapi.ai/motion-controls). The interactive tool lets you select a model, upload an image, choose a camera move, and preview the generated clip — all in the browser.
+
+<Tip>
+  Always prototype your motion parameters in the playground first. Subtle differences in `speed` and `easing` values have a large impact on the feel of a clip. Locking in the right values before you integrate saves iteration cycles in production.
+</Tip>

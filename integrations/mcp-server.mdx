@@ -1,0 +1,171 @@
+---
+title: "Connect Muapi to Cursor, Claude Code, and Windsurf via MCP"
+sidebarTitle: "MCP Server"
+description: "Use the Muapi MCP Server to generate images, videos, and audio directly from Cursor, Windsurf, or Claude Code without leaving your editor. Supports hosted HTTP and stdio transports."
+---
+
+The Muapi MCP Server exposes the full Muapi model catalog as callable tools inside any MCP-compatible AI client. Once connected, you can generate images, create videos, compose music, and manage your account entirely through natural language — no browser tab switching required.
+
+## Two transport modes
+
+Muapi supports two MCP transport modes. Choose the one that matches your client.
+
+| Mode | Best for | Setup |
+|---|---|---|
+| Hosted HTTP (`https://api.muapi.ai/mcp`) | Cursor, Windsurf | API key only |
+| stdio via CLI (`muapi mcp serve`) | Claude Code, Claude Desktop | CLI install required |
+
+<Warning>
+**Claude Code users must use the stdio transport.** The hosted HTTP server will appear as "Connected" in Claude Code, but the tools will not be callable. Follow Option 2 below and register the server with `claude mcp add`.
+</Warning>
+
+## Option 1 — Hosted server (Cursor & Windsurf)
+
+The hosted server requires no local installation. You only need your Muapi API key.
+
+<Steps>
+  <Step title="Open MCP settings in Cursor">
+    Press **Cmd+Shift+P** (macOS) or **Ctrl+Shift+P** (Windows/Linux), then select **Open MCP Settings**. Add the following configuration to `mcp.json`:
+
+    ```json mcp.json
+    {
+      "mcpServers": {
+        "muapi": {
+          "url": "https://api.muapi.ai/mcp",
+          "headers": {
+            "Authorization": "Bearer YOUR_MUAPI_KEY"
+          }
+        }
+      }
+    }
+    ```
+  </Step>
+  <Step title="Configure Windsurf">
+    In Windsurf, open **Settings → MCP** and add the following entry:
+
+    ```json Windsurf MCP Settings
+    {
+      "mcpServers": {
+        "muapi": {
+          "serverUrl": "https://api.muapi.ai/mcp",
+          "headers": {
+            "Authorization": "Bearer YOUR_MUAPI_KEY"
+          }
+        }
+      }
+    }
+    ```
+  </Step>
+  <Step title="Restart the client">
+    Save the configuration file and restart your editor. The Muapi tools will appear in the MCP tools panel once the client reconnects.
+  </Step>
+</Steps>
+
+## Option 2 — stdio via CLI (Claude Code & Claude Desktop)
+
+The stdio transport runs a local MCP server process through the Muapi CLI. This is the required method for Claude Code and Claude Desktop.
+
+<Steps>
+  <Step title="Install the Muapi CLI">
+    ```bash
+    npm install -g muapi-cli
+    ```
+  </Step>
+  <Step title="Authenticate the CLI">
+    ```bash
+    muapi auth configure --api-key "YOUR_KEY"
+    ```
+  </Step>
+  <Step title="Register the server in Claude Code">
+    Run this command once in your terminal. Claude Code will store the configuration automatically.
+
+    ```bash
+    claude mcp add muapi -e MUAPI_API_KEY=YOUR_MUAPI_KEY -- muapi mcp serve
+    ```
+  </Step>
+  <Step title="Configure Claude Desktop">
+    Open `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) and add the `muapi` entry to the `mcpServers` block:
+
+    ```json claude_desktop_config.json
+    {
+      "mcpServers": {
+        "muapi": {
+          "command": "muapi",
+          "args": ["mcp", "serve"],
+          "env": {
+            "MUAPI_API_KEY": "your-key-here"
+          }
+        }
+      }
+    }
+    ```
+
+    Save the file and restart Claude Desktop.
+  </Step>
+</Steps>
+
+## Available tools
+
+The hosted HTTP server exposes 19 tools. The stdio server exposes 24 tools, adding file upload and social publishing capabilities.
+
+| Tool | Description | Transport |
+|---|---|---|
+| `muapi_image_generate` | Generate images from text prompts | Both |
+| `muapi_image_edit` | Edit or transform images with text instructions | Both |
+| `muapi_video_generate` | Generate videos from text descriptions | Both |
+| `muapi_video_from_image` | Animate a static image into video | Both |
+| `muapi_audio_create` | Create music tracks with Suno | Both |
+| `muapi_audio_from_text` | Generate sound effects from descriptions | Both |
+| `muapi_enhance_upscale` | AI super-resolution upscaling | Both |
+| `muapi_enhance_bg_remove` | Background removal | Both |
+| `muapi_enhance_face_swap` | Face swap between images | Both |
+| `muapi_edit_lipsync` | Lip-sync a video to an audio track | Both |
+| `muapi_edit_clipping` | Extract highlight clips from long video | Both |
+| `muapi_predict_result` | Poll the status of an async job | Both |
+| `muapi_account_balance` | Check your remaining credit balance | Both |
+| `muapi_keys_list` | List your API keys | Both |
+| `muapi_keys_create` | Create a new API key | Both |
+| `muapi_keys_delete` | Delete an API key | Both |
+| `search_models` | Search the full Muapi model catalog | Hosted only |
+| `muapi_upload_file` | Upload local files and receive a CDN URL | stdio only |
+| `muapi_social_publish` | Publish media to a connected social account | stdio only |
+| `muapi_social_accounts_list` | List connected social accounts | stdio only |
+| `muapi_social_posts_list` | List scheduled and published posts | stdio only |
+| `muapi_social_posts_cancel` | Cancel or re-queue a scheduled post | stdio only |
+| `muapi_social_connect` | Start the OAuth flow for a social platform | stdio only |
+
+## Example prompts
+
+Once the server is connected, you can make requests in plain English:
+
+- "Generate a photorealistic mountain lake using flux-dev"
+- "Make a 5-second cinematic video of a robot in a rainy forest using kling-master"
+- "Create a 30-second lo-fi hip hop track, instrumental only"
+- "What's my Muapi credit balance?"
+- "Remove the background from this product image and upscale it 4x"
+- "Lip-sync this talking-head video to the voiceover file I just uploaded"
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Tools not available in Claude Code">
+    Claude Code does not support the HTTP transport for tool calls. Even though the server shows as "Connected", no tools will appear. Switch to the stdio transport by running:
+
+    ```bash
+    claude mcp add muapi -e MUAPI_API_KEY=YOUR_MUAPI_KEY -- muapi mcp serve
+    ```
+
+    Then restart Claude Code and verify the tools appear in the MCP panel.
+  </Accordion>
+  <Accordion title="Connected but tools are not callable">
+    This symptom indicates that an HTTP transport URL has been configured in a client that requires stdio. Open your MCP configuration, remove the `url` / `serverUrl` entry, and replace it with the stdio command configuration shown in Option 2.
+  </Accordion>
+  <Accordion title="403 Forbidden when calling a tool">
+    Your API key has been revoked or is invalid. Regenerate a key from the Muapi dashboard, then update the `Authorization` header in your MCP config (for HTTP transport) or re-run `muapi auth configure --api-key "NEW_KEY"` (for stdio transport). If you used `claude mcp add`, remove and re-add the server with the new key.
+  </Accordion>
+  <Accordion title="Claude Desktop shows tools missing but the server runs fine">
+    Claude Desktop does not inherit your shell environment, so environment variables set in `.zshrc` or `.bashrc` are not visible to the server process. Always pass the API key explicitly in the `env` block of `claude_desktop_config.json` as shown in Option 2, Step 4.
+  </Accordion>
+</AccordionGroup>
+
+For CLI usage and additional commands, see the [CLI overview](/cli/overview).

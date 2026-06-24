@@ -1,0 +1,110 @@
+---
+title: "Muapi Credits: How Billing and Pricing Work"
+sidebarTitle: "Credits & Pricing"
+description: "Muapi uses a credit-based billing system where each model call deducts credits based on model and output parameters. Learn how to check balances, top up, and estimate costs."
+---
+
+Muapi uses a credit-based billing system designed to give you predictable costs across a diverse catalog of models with very different computational footprints. Every API call deducts a number of credits from your account balance at the moment the result is delivered — you're never charged for requests that fail or return an error. Credits never expire, work across every model and endpoint, and can be topped up at any time from your dashboard or programmatically via the API.
+
+## How credits work
+
+The number of credits deducted for a single API call depends on three factors:
+
+- **Model** — Different models have different base costs reflecting their underlying compute requirements. A fast image model like `flux-schnell` costs fewer credits than a 4K video synthesis model.
+- **Output resolution and duration** — Higher resolution images, longer videos, and higher-bitrate audio outputs consume more credits than lower-fidelity equivalents.
+- **Number of outputs** — Requesting multiple images or video clips in a single call multiplies the per-output cost accordingly.
+
+Credits are deducted once, when the generation result is ready. If a job fails before producing output, no credits are charged.
+
+## Checking your balance
+
+View your current credit balance and recent usage history on the [Muapi dashboard](https://muapi.ai/dashboard), or query it programmatically:
+
+```bash
+curl https://api.muapi.ai/api/v1/account/balance \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+**Response:**
+
+```json
+{
+  "balance_credits": 1450,
+  "balance_usd": 14.50,
+  "last_updated": "2025-01-15T12:00:00Z"
+}
+```
+
+## Topping up
+
+You can add credits at any time from the **Billing** section of your [dashboard](https://muapi.ai/dashboard). Select a credit bundle, complete the Stripe checkout, and the credits appear in your account immediately.
+
+To initiate a top-up programmatically — for example, from an automated recharge script when your balance drops below a threshold — call the top-up endpoint, which creates a Stripe checkout session and returns a redirect URL:
+
+```bash
+curl -X POST https://api.muapi.ai/api/v1/account/topup \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "amount_usd": 50
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "checkout_url": "https://checkout.stripe.com/pay/cs_live_abc123",
+  "expires_at": "2025-01-15T13:00:00Z"
+}
+```
+
+Redirect your user (or open the URL in a browser) to complete payment. Credits are credited to your account as soon as Stripe confirms the transaction.
+
+## Estimating costs
+
+Before running a job, you can get a precise credit and USD estimate for any model by posting the same parameters you'd use in the real request to the estimate endpoint:
+
+```bash
+curl -X POST https://api.muapi.ai/api/v1/models/flux-schnell/estimate-cost \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "a mountain lake",
+    "width": 1024,
+    "height": 1024
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "estimated_cost_usd": 0.003,
+  "estimated_credits": 3
+}
+```
+
+Use this endpoint in your application to show users an upfront cost estimate before they trigger an expensive generation, or to gate requests that exceed a per-user budget.
+
+## Model pricing
+
+The model catalog endpoint returns pricing alongside the full parameter schema for every model. No authentication is required:
+
+```bash
+curl https://api.muapi.ai/api/v1/models
+```
+
+Each model object in the response includes a `cost_per_call_usd` field representing the base cost at default output settings. Use this to build pricing tables, cost calculators, or dynamic model-selection logic in your application. See the [Models Catalog API reference](/api-reference/models-catalog) for the full response schema.
+
+## Sandbox keys
+
+Sandbox API keys let you build and test your integration without consuming any credits. Every request made with a Sandbox key returns realistic mock data — the same response shape you'd receive in production — so your code can handle real outputs correctly before you go live.
+
+<Tip>
+  Use a Sandbox key throughout development and switch to a production key only when you're ready to deploy. You can create and manage both key types from the [Authentication](https://muapi.ai/dashboard) section of your dashboard. See the [Authentication guide](/authentication) for setup instructions.
+</Tip>
+
+<Note>
+  If you believe credits were charged in error, you can request a review through the [Muapi refund policy](https://muapi.ai/refund-policy) page. Refund eligibility and timelines are described there in full.
+</Note>

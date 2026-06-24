@@ -1,0 +1,116 @@
+---
+title: "Video Generation API: Text-to-Video and Image-to-Video"
+sidebarTitle: "Video Generation"
+description: "Generate cinematic video clips from text prompts or animate static images using the Muapi video generation API. Supports Veo 3, Kling, Seedance, Wan, Sora 2, and more."
+---
+
+Muapi provides access to the world's leading video generation models — including Google Veo 3, Kling, Seedance, and OpenAI Sora 2 — through one unified API. You can generate video from a text prompt alone, or supply a source image to animate it into a fluid clip. Because video rendering is computationally intensive, jobs typically complete in **30–180 seconds**. For production workloads, we strongly recommend using [webhooks](/webhooks) instead of polling so your application is notified the moment a result is ready.
+
+## Text-to-video
+
+Send a `POST` request to `https://muapi.ai/api/v1/{model}` with your prompt and optional duration or aspect ratio. The API returns a job ID immediately; retrieve the finished video by polling the result endpoint.
+
+### Parameters
+
+<ParamField body="prompt" type="string" required>
+  A detailed description of the scene, action, camera movement, and visual style you want. More descriptive prompts consistently produce better motion quality.
+</ParamField>
+
+<ParamField body="duration" type="integer">
+  Desired clip length in seconds. Accepted values and maximum duration vary by model.
+</ParamField>
+
+<ParamField body="aspect_ratio" type="string">
+  Output aspect ratio, for example `"16:9"`, `"9:16"`, or `"1:1"`. Defaults to `"16:9"` on most models.
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/veo3-fast \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "prompt": "A golden retriever running along a beach at sunset, slow-motion waves crashing in the background, cinematic lens flare, 4K",
+    "duration": 8,
+    "aspect_ratio": "16:9"
+  }'
+```
+
+---
+
+## Image-to-video
+
+Bring a static image to life by supplying an `image_url` alongside your prompt. The model anchors the first frame to your image and generates natural motion from there.
+
+### Additional parameter
+
+<ParamField body="image_url" type="string" required>
+  A publicly accessible URL of the source image. Supported formats: JPEG, PNG, WebP. Higher-resolution inputs generally produce sharper video output.
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/kling-v2.6-pro-i2v \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "prompt": "The camera slowly zooms out to reveal a vast mountain range, clouds drifting past the peaks",
+    "image_url": "https://cdn.muapi.ai/uploads/mountain-photo.jpg",
+    "duration": 5,
+    "aspect_ratio": "16:9"
+  }'
+```
+
+---
+
+## Popular video models
+
+| Model | Type | Resolution | Notes |
+|---|---|---|---|
+| `veo3-fast` | T2V + I2V | 1080p | Google Veo 3 |
+| `kling-v2.6-pro-t2v` | T2V | 1080p | Cinematic |
+| `kling-v2.6-pro-i2v` | I2V | 1080p | Single image to video |
+| `kling-v3.0-4k-image-to-video` | I2V | 4K | Ultra-high resolution |
+| `seedance-v1.5-pro-t2v` | T2V | 1080p | Smooth motion |
+| `wan2.2-text-to-video` | T2V | 1080p | Anime/cinematic |
+| `minimax-hailuo-2.3-pro-t2v` | T2V | 1080p | Cinematic depth |
+| `openai-sora-2-text-to-video` | T2V | 1080p | 10s clips with audio |
+
+---
+
+## Polling and webhooks
+
+Because video generation can take up to three minutes, your polling strategy matters.
+
+### Recommended polling interval
+
+Poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` every **10 seconds**. Polling more frequently wastes requests; polling less frequently adds unnecessary latency to your user experience.
+
+```bash cURL
+curl https://api.muapi.ai/api/v1/predictions/req_abc123/result \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+A completed job returns:
+
+```json
+{
+  "id": "req_abc123",
+  "status": "succeeded",
+  "outputs": [
+    "https://cdn.muapi.ai/results/req_abc123.mp4"
+  ]
+}
+```
+
+<Tip>
+  For production applications, use [webhooks](/webhooks) instead of polling. Muapi will send an HTTP `POST` to your endpoint the moment the job finishes, eliminating the need to make repeated requests and reducing end-to-end latency.
+</Tip>
+
+---
+
+## Next steps
+
+Once you have a finished video, you can pass it directly to the [Video Editing API](/api-reference/video-editing) to add captions, swap faces, sync lips to new audio, upscale resolution, or apply a style transfer — all without leaving Muapi.

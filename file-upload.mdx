@@ -1,0 +1,121 @@
+---
+title: "Upload Media Files to Muapi for AI Generation"
+sidebarTitle: "File Upload"
+description: "Upload images, videos, and audio files to Muapi to receive hosted CDN URLs you can pass to any image-to-video, editing, or image-enhancement generation model."
+---
+
+Muapi's generation models expect publicly accessible URLs for any media you provide — they cannot read files from your local disk or private storage. Uploading your file to Muapi first gives you a hosted CDN URL that any model can fetch directly, keeping your integration simple and your files reliably accessible during generation.
+
+## Uploading a file
+
+Send a `multipart/form-data` `POST` request to `https://api.muapi.ai/api/v1/upload_file` with your file attached as the `file` field.
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/upload_file \
+  -H "x-api-key: YOUR_API_KEY" \
+  -F "file=@/path/to/image.png"
+```
+
+A successful upload returns a JSON object containing the CDN URL:
+
+```json Response
+{
+  "url": "https://cdn.muapi.ai/uploads/abc123-image.png"
+}
+```
+
+Save this URL — you will pass it directly to whichever generation model you are calling next.
+
+## Supported formats
+
+Muapi accepts the following file types across images, video, and audio:
+
+| Category | Formats |
+|----------|---------|
+| Image | `jpg`, `jpeg`, `png`, `gif`, `webp`, `bmp`, `tiff`, `svg` |
+| Video | `mp4`, `mov`, `avi`, `webm`, `mkv` |
+| Audio | `mp3`, `wav`, `ogg`, `flac`, `m4a`, `aac` |
+
+## Using the URL in generation
+
+Once you have a CDN URL, pass it as the `image_url` (or equivalent) parameter in any generation request. The example below sends an uploaded image to the `kling-v2.6-pro-i2v` image-to-video model:
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/kling-v2.6-pro-i2v \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "image_url": "https://cdn.muapi.ai/uploads/abc123-image.png",
+    "prompt": "The character slowly turns and walks toward the camera",
+    "duration": 5
+  }'
+```
+
+The endpoint returns a prediction ID you can poll for the result:
+
+```json Response
+{
+  "id": "req_abc123",
+  "status": "processing"
+}
+```
+
+Poll `GET https://api.muapi.ai/api/v1/predictions/req_abc123/result` until `status` is `completed`.
+
+## Python example — upload then remove background
+
+The example below uploads a photo and immediately passes the resulting URL to a background-removal model, combining both steps in a single script.
+
+```python Python
+import requests
+import time
+
+API_KEY = "YOUR_API_KEY"
+HEADERS = {"x-api-key": API_KEY}
+
+# Step 1 — upload the source image
+with open("portrait.png", "rb") as f:
+    upload_resp = requests.post(
+        "https://api.muapi.ai/api/v1/upload_file",
+        headers=HEADERS,
+        files={"file": f},
+    )
+upload_resp.raise_for_status()
+image_url = upload_resp.json()["url"]
+print("Uploaded:", image_url)
+
+# Step 2 — submit background removal job
+gen_resp = requests.post(
+    "https://api.muapi.ai/api/v1/remove-background",
+    headers={**HEADERS, "Content-Type": "application/json"},
+    json={"image_url": image_url},
+)
+gen_resp.raise_for_status()
+job_id = gen_resp.json()["id"]
+print("Job started:", job_id)
+
+# Step 3 — poll until complete
+while True:
+    result = requests.get(
+        f"https://api.muapi.ai/api/v1/predictions/{job_id}/result",
+        headers=HEADERS,
+    ).json()
+    if result["status"] == "completed":
+        print("Output URL:", result["outputs"][0])
+        break
+    elif result["status"] == "failed":
+        raise RuntimeError(f"Job failed: {result.get('error')}")
+    time.sleep(2)
+```
+
+## Uploading files in n8n
+
+The Muapi n8n node includes a dedicated **Upload File** action that lets you pass binary data from any previous node directly to Muapi's upload endpoint — no manual HTTP configuration required. See the [n8n integration guide](/integrations/n8n) for setup instructions and a ready-made workflow template.
+
+## Uploading files with the MCP server
+
+If you are using Muapi through an AI assistant or CLI, the `muapi_upload_file` tool is available in the stdio transport and accepts a local file path. See the [MCP server guide](/integrations/mcp-server) for details on enabling and calling upload tools.
+
+<Note>
+  CDN URLs returned by the upload endpoint are temporary. Once your generation job is complete, download and store any important output files in your own storage — do not rely on CDN URLs remaining accessible indefinitely.
+</Note>

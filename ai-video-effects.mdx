@@ -1,0 +1,102 @@
+---
+title: "Apply AI Video Effects: Filters, Style Transfer, Transforms"
+sidebarTitle: "Video Effects"
+description: "Use Muapi's AI video effect models to apply cinematic filters, color grading, artistic style transfers, and creative visual transformations to your video content."
+---
+
+Muapi's video effect models let you transform any footage — whether you generated it with Muapi or brought it from your own library — without touching a timeline editor. From sweeping style transfers and text-driven scene edits to professional upscaling and multilingual translation, every effect is accessible through a single API call.
+
+## Style transfer & creative effects
+
+Apply visual styles, filters, and artistic transformations while preserving the motion and composition of the source video.
+
+<CardGroup cols={2}>
+  <Card title="runway-aleph-v2v" icon="wand-magic-sparkles">
+    Transforms the visual style of a video while preserving motion and structure. Ideal for applying cinematic aesthetics or converting footage to a painterly look.
+  </Card>
+  <Card title="nano-banana-effects" icon="stars">
+    Applies artistic filters, 3D effects, and trending viral visual styles. Great for social content and short-form video.
+  </Card>
+  <Card title="flux-kontext-effects" icon="paintbrush">
+    Produces stylized transformations driven by a text description of the desired look, blending generative creativity with your source footage.
+  </Card>
+  <Card title="wan2.2-animate" icon="person-running">
+    Animates characters and subjects within a video, adding natural movement to otherwise static or slow-moving content.
+  </Card>
+</CardGroup>
+
+## Text-driven editing
+
+`wan2.2-edit-video` lets you describe the change you want in plain language — Muapi applies it to your video automatically. You can modify character attire, swap environments, change lighting, or alter any element the model can identify.
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/wan2.2-edit-video \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/original-clip.mp4",
+    "prompt": "Change the character outfit to a red winter jacket and add falling snow to the background"
+  }'
+```
+
+Be as specific as possible in the `prompt` — naming the exact element to change (e.g. "jacket", "background", "lighting") produces more reliable edits than general descriptions.
+
+## Upscaling & restoration
+
+Enhance resolution, recover fine detail, and clean up artifacts from lower-quality footage.
+
+| Model | Description | Pricing |
+|-------|-------------|---------|
+| `topaz-video-upscale` | AI super-resolution that recovers fine detail and sharpens edges with best-in-class accuracy | Per-second usage billing |
+| `ai-video-upscaler-pro` | High-powered upscaling optimized for speed on long-form content | Per-second usage billing |
+| `sd-2-video-watermark-remover-pro` | Cleanly removes watermarks, logos, and overlaid text from video frames | $0.013/sec |
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/topaz-video-upscale \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/low-res-clip.mp4",
+    "scale": 4
+  }'
+```
+
+## Reframing
+
+`luma-flash-reframe` intelligently expands or adjusts the aspect ratio of a video by generating new content to fill the additional frame area, rather than simply cropping or letterboxing.
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/luma-flash-reframe \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/landscape.mp4",
+    "target_aspect_ratio": "9:16"
+  }'
+```
+
+This is especially useful for repurposing landscape (16:9) content for vertical (9:16) social formats without losing the subject.
+
+## Captions & translation
+
+Add subtitles or translate spoken audio directly within the video using lip-synced dubbing.
+
+| Model | Capability | Details |
+|-------|------------|---------|
+| `ai-captions` | Auto-generated subtitles | Supports 175+ languages with animated caption themes and style options |
+| `heygen-video-translate` | Full video translation with lip sync | 175+ languages, replaces audio and re-animates lip movements to match — $0.05/sec |
+
+```bash cURL
+curl -X POST https://api.muapi.ai/api/v1/heygen-video-translate \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "video_url": "https://cdn.muapi.ai/uploads/english-presentation.mp4",
+    "target_language": "Spanish",
+    "lip_sync": true
+  }'
+```
+
+<Tip>
+  Explore every video effect model interactively — without writing a single line of code — at [muapi.ai/playground](https://muapi.ai/playground). The playground lets you tweak parameters and preview results before integrating into your application.
+</Tip>

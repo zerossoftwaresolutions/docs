@@ -1,0 +1,148 @@
+---
+title: "Publish AI-Generated Media to Social Platforms via Muapi"
+sidebarTitle: "Social Publishing"
+description: "Connect your YouTube, TikTok, and Instagram accounts to Muapi and publish AI-generated images and videos directly via the social publishing API or MCP tools."
+---
+
+Muapi's social publishing API closes the loop between generation and distribution. Once you connect a social account, you can publish AI-generated images and videos directly to YouTube, TikTok, or Instagram — either immediately or on a schedule — without downloading files or switching platforms.
+
+## Supported platforms
+
+- **YouTube** — publish videos with a title, description, and privacy setting
+- **TikTok** — post short-form videos with captions
+- **Instagram** — share images and reels with captions
+
+## Connecting an account
+
+Each platform connection uses OAuth. Muapi handles the OAuth flow and stores the tokens securely on your behalf.
+
+<Steps>
+  <Step title="Start the OAuth flow">
+    Send a POST request to the connect endpoint with the platform name:
+
+    ```bash
+    curl -X POST https://api.muapi.ai/social/connect \
+      -H "x-api-key: YOUR_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"platform": "youtube"}'
+    ```
+
+    The response contains a short-lived OAuth URL:
+
+    ```json
+    {
+      "oauth_url": "https://accounts.google.com/o/oauth2/auth?..."
+    }
+    ```
+  </Step>
+  <Step title="Authorize in your browser">
+    Open `oauth_url` in a browser and complete the platform's authorization flow. Grant the permissions Muapi requests — these are limited to publishing on your behalf.
+  </Step>
+  <Step title="Confirm the connection">
+    After authorization, the account appears in your connected accounts list. You can verify this with the accounts endpoint described below.
+  </Step>
+</Steps>
+
+Replace `"youtube"` with `"tiktok"` or `"instagram"` to connect those platforms using the same flow.
+
+## Listing connected accounts
+
+Retrieve all accounts you have authorized:
+
+```bash
+curl https://api.muapi.ai/social/accounts \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+```json
+[
+  {
+    "id": "acct_abc123",
+    "platform": "youtube",
+    "username": "YourChannelName",
+    "connected_at": "2025-01-15T10:30:00Z"
+  },
+  {
+    "id": "acct_def456",
+    "platform": "tiktok",
+    "username": "@yourhandle",
+    "connected_at": "2025-01-20T14:00:00Z"
+  }
+]
+```
+
+Use the `id` field when publishing to specify which account to post to.
+
+## Publishing media
+
+Post a generated media file to a connected account using the publish endpoint:
+
+```bash
+curl -X POST https://api.muapi.ai/social/publish \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "account_id": "acct_abc123",
+    "media_url": "https://cdn.muapi.ai/outputs/your-video.mp4",
+    "caption": "Created with Muapi AI — cinematic mountain timelapse",
+    "scheduled_at": "2025-06-01T09:00:00Z"
+  }'
+```
+
+```json
+{
+  "post_id": "post_xyz789",
+  "status": "scheduled",
+  "scheduled_at": "2025-06-01T09:00:00Z"
+}
+```
+
+Omit `scheduled_at` to publish immediately. The `media_url` can be any CDN-hosted URL, including the output URLs returned by Muapi generation endpoints.
+
+## Scheduling and managing posts
+
+### Listing posts
+
+Retrieve your posts and filter by status:
+
+```bash
+curl "https://api.muapi.ai/social/posts?status=scheduled" \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+Valid status values: `scheduled`, `published`, `failed`, `cancelled`.
+
+### Cancelling or re-queuing a post
+
+Cancel a scheduled post or re-queue a failed one:
+
+```bash
+curl -X POST https://api.muapi.ai/social/posts/post_xyz789/cancel \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+To re-queue a post, call the same cancel endpoint on the failed post and then submit a new publish request with the same parameters.
+
+## MCP social tools
+
+All social publishing operations are available as MCP tools when using the **stdio transport** via the Muapi CLI. This lets you manage and publish content through natural language inside Claude Code or Claude Desktop.
+
+<Note>
+Social publishing tools are available in the stdio MCP transport only. They are **not** included in the hosted HTTP server at `https://api.muapi.ai/mcp`. If you need social tools, follow the stdio setup in the [MCP Server guide](/integrations/mcp-server).
+</Note>
+
+| Tool | Description |
+|---|---|
+| `muapi_social_connect` | Start the OAuth authorization flow for a platform |
+| `muapi_social_accounts_list` | List all connected social accounts |
+| `muapi_social_publish` | Publish or schedule a media post to a connected account |
+| `muapi_social_posts_list` | List posts with optional status filtering |
+| `muapi_social_posts_cancel` | Cancel a scheduled post or re-queue a failed one |
+
+**Example prompts using the MCP tools:**
+
+- "List my connected social accounts"
+- "Publish this video to my YouTube channel with caption 'AI-generated landscape'"
+- "Schedule the generated reel to my Instagram account tomorrow at 9am"
+- "Show me all my scheduled posts"
+- "Cancel post post_xyz789"

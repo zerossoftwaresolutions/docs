@@ -1,72 +1,131 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "theme": "luma",
+  "name": "Muapi",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#338dcc",
+    "light": "#338dcc",
+    "dark": "#223950"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
+  "favicon": "https://icons.duckduckgo.com/ip3/muapi.ai.ico",
   "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "light": "https://media.brand.dev/3ff6b393-ebc5-4891-a0f2-ffa8a94f95ef.png",
+    "dark": "https://media.brand.dev/3ff6b393-ebc5-4891-a0f2-ffa8a94f95ef.png"
   },
   "navbar": {
     "links": [
       {
+        "label": "Discord",
+        "href": "https://discord.com/invite/zpnuBRXhKg"
+      },
+      {
         "label": "Support",
-        "href": "mailto:hi@mintlify.com"
+        "href": "mailto:support@muapi.ai"
       }
     ],
     "primary": {
       "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "label": "Get Started",
+      "href": "https://muapi.ai/signup"
     }
   },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "models",
+              "workflows",
+              "agents",
+              "agent-skills",
+              "credits-pricing"
+            ]
+          },
+          {
+            "group": "Media & Generation",
+            "pages": [
+              "file-upload",
+              "webhooks",
+              "music-and-speech",
+              "ai-video-effects",
+              "motion-controls",
+              "vfx",
+              "storyboarding"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/mcp-server",
+              "integrations/comfyui",
+              "integrations/n8n",
+              "integrations/langchain",
+              "integrations/social-publishing"
+            ]
+          },
+          {
+            "group": "CLI",
+            "pages": [
+              "cli/overview",
+              "cli/commands"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/authentication",
+              "api-reference/async-polling"
+            ]
+          },
+          {
+            "group": "Generation",
+            "pages": [
+              "api-reference/image-generation",
+              "api-reference/video-generation",
+              "api-reference/audio",
+              "api-reference/image-enhancement",
+              "api-reference/video-editing"
+            ]
+          },
+          {
+            "group": "Agents & Workflows",
+            "pages": [
+              "api-reference/workflows-api",
+              "api-reference/agents-api"
+            ]
+          },
+          {
+            "group": "Account",
+            "pages": [
+              "api-reference/models-catalog",
+              "api-reference/file-upload-api",
+              "api-reference/webhooks-reference"
+            ]
+          }
+        ]
+      }
     ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "discord": "https://discord.com/invite/zpnuBRXhKg"
     }
   }
 }

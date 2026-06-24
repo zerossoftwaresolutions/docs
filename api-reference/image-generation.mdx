@@ -1,0 +1,177 @@
+---
+title: "Image Generation API: Text-to-Image and Image Editing"
+sidebarTitle: "Image Generation"
+description: "Generate images from text prompts and edit existing images using the Muapi image generation API. Supports Flux, HiDream, GPT-4o, Midjourney, Qwen, and 20+ other models."
+---
+
+Muapi gives you access to more than 20 state-of-the-art image generation models through a single, consistent REST API. Whether you need rapid prototyping with Flux Schnell, photorealistic output from Seedream, or intelligent prompt-following from GPT-4o, you send the same request shape and receive results in the same format. All generation jobs are asynchronous — you submit a request, receive a job ID, and poll for the result.
+
+## Text-to-image
+
+Send a `POST` request to `https://muapi.ai/api/v1/{model}` with your prompt and any optional sizing parameters. Replace `{model}` with the model ID you want to use (see the [popular models table](#popular-models) below).
+
+### Parameters
+
+<ParamField body="prompt" type="string" required>
+  A natural-language description of the image you want to generate. Be specific about subject, style, lighting, and composition for best results.
+</ParamField>
+
+<ParamField body="width" type="integer">
+  Output image width in pixels. Defaults vary by model; typical values are `512`, `768`, or `1024`.
+</ParamField>
+
+<ParamField body="height" type="integer">
+  Output image height in pixels. Defaults vary by model; typical values are `512`, `768`, or `1024`.
+</ParamField>
+
+<ParamField body="num_outputs" type="integer" default="1">
+  Number of images to generate in a single request. Maximum varies by model.
+</ParamField>
+
+### Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/flux-schnell \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "prompt": "A neon-lit Tokyo alleyway at midnight, rain-soaked cobblestones reflecting pink and blue signs, cinematic, 8k",
+    "width": 1024,
+    "height": 1024,
+    "num_outputs": 1
+  }'
+```
+
+```python Python
+import httpx
+import time
+
+API_KEY = "YOUR_API_KEY"
+BASE_URL = "https://muapi.ai/api/v1"
+
+headers = {
+    "Content-Type": "application/json",
+    "x-api-key": API_KEY,
+}
+
+# Submit generation request
+response = httpx.post(
+    f"{BASE_URL}/flux-schnell",
+    headers=headers,
+    json={
+        "prompt": "A neon-lit Tokyo alleyway at midnight, rain-soaked cobblestones reflecting pink and blue signs, cinematic, 8k",
+        "width": 1024,
+        "height": 1024,
+        "num_outputs": 1,
+    },
+)
+job = response.json()
+job_id = job["id"]
+print(f"Job submitted: {job_id}")
+
+# Poll for result
+while True:
+    result = httpx.get(
+        f"https://api.muapi.ai/api/v1/predictions/{job_id}/result",
+        headers=headers,
+    ).json()
+
+    if result["status"] == "succeeded":
+        print("Output URL:", result["outputs"][0])
+        break
+    elif result["status"] == "failed":
+        raise RuntimeError("Generation failed")
+
+    time.sleep(3)
+```
+
+</CodeGroup>
+
+---
+
+## Image editing
+
+The image editing endpoint follows the same pattern as text-to-image but accepts an `image_url` parameter pointing to your source image. Use this for style transfer, inpainting, contextual edits, and more.
+
+### Additional parameter
+
+<ParamField body="image_url" type="string" required>
+  A publicly accessible URL of the image you want to edit. Supported formats: JPEG, PNG, WebP.
+</ParamField>
+
+### Available editing models
+
+- **flux-kontext-pro-i2i** — Context-aware structural edits while preserving composition
+- **gpt4o-image-to-image** — Instruction-following edits powered by GPT-4o vision
+- **bytedance-seededit-v3** — High-fidelity identity-preserving edits
+- **nano-banana-edit** — Physics-aware local object replacement and scene modification
+- **qwen-image-edit-plus** — Fine-grained regional edits with natural language instructions
+
+### Example
+
+```bash cURL
+curl -X POST https://muapi.ai/api/v1/gpt4o-image-to-image \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -d '{
+    "prompt": "Change the background to a snowy mountain landscape while keeping the subject unchanged",
+    "image_url": "https://cdn.muapi.ai/uploads/my-photo.jpg"
+  }'
+```
+
+---
+
+## Response
+
+All image generation requests immediately return a job object. Poll `GET https://api.muapi.ai/api/v1/predictions/{id}/result` until `status` is `"succeeded"`.
+
+### Response fields
+
+<ResponseField name="id" type="string">
+  Unique job identifier. Use this to poll for results.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Current job status. One of `"processing"`, `"succeeded"`, or `"failed"`.
+</ResponseField>
+
+<ResponseField name="outputs" type="array">
+  Array of CDN URLs pointing to the generated images. Only present when `status` is `"succeeded"`.
+</ResponseField>
+
+<ResponseField name="has_nsfw_contents" type="array">
+  Array of booleans, one per output image, indicating whether the safety classifier flagged that image.
+</ResponseField>
+
+### Completed response example
+
+```json
+{
+  "id": "req_abc123",
+  "status": "succeeded",
+  "outputs": [
+    "https://cdn.muapi.ai/results/req_abc123_0.png"
+  ],
+  "has_nsfw_contents": [false]
+}
+```
+
+---
+
+## Popular models
+
+| Model ID | Type | Speed | Best for |
+|---|---|---|---|
+| `flux-schnell` | T2I | Very fast | Rapid iteration |
+| `flux-dev` | T2I | Moderate | High quality |
+| `flux-kontext-pro` | T2I + editing | Moderate | Contextual editing |
+| `hidream-i1-full` | T2I | Moderate | High resolution |
+| `gpt4o-text-to-image` | T2I | Fast | Strong prompt adherence |
+| `nano-banana` | T2I | Moderate | Physics-aware realism |
+| `bytedance-seedream-v4` | T2I | Moderate | Realism & fantasy |
+
+<Tip>
+  Not sure which model to pick? Start with `flux-schnell` for speed during development, then switch to `flux-dev` or `hidream-i1-full` for production-quality output.
+</Tip>

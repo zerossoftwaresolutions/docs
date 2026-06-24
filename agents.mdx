@@ -1,0 +1,154 @@
+---
+title: "Deploy AI Agents with Memory and Skills on Muapi"
+sidebarTitle: "Agents"
+description: "Create specialized AI personas on Muapi that remember conversations, execute skills, and plan complex creative tasks. Use quick-create or the full CRUD API."
+---
+
+Muapi Agents are persistent AI personas you configure once and interact with repeatedly over stateful conversations. Each agent has a name, a system prompt that shapes its personality and domain expertise, and an optional set of skills that give it the ability to call specific models or workflows on your behalf. Agents remember what was said earlier in a session, plan multi-step tasks autonomously, and integrate seamlessly with your existing Muapi workflows.
+
+## Quick start in 2 steps
+
+<Steps>
+  <Step title="Create your agent">
+    Send a plain-English description to the `quick-create` endpoint and Muapi will configure the agent's name, system prompt, and default skills automatically.
+
+    ```bash
+    curl -X POST https://api.muapi.ai/agents/quick-create \
+      -H "x-api-key: YOUR_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "prompt": "I want an agent that specializes in creating minimalist streetwear brand assets."
+      }'
+    ```
+
+    **Response:**
+
+    ```json
+    {
+      "id": "agent_abc123",
+      "name": "Streetwear Guru",
+      "system_prompt": "You are a creative director specialising in minimalist streetwear aesthetics...",
+      "skill_ids": ["flux-dev-image", "ai-background-remover"],
+      "created_at": "2025-01-15T10:22:00Z"
+    }
+    ```
+
+    Save the `id` — you'll use it for every subsequent interaction with this agent.
+  </Step>
+
+  <Step title="Start a conversation">
+    Send a message to your agent using its ID. Include a `conversation_id` to enable persistent memory across turns.
+
+    ```bash
+    curl -X POST https://api.muapi.ai/agents/agent_abc123/chat \
+      -H "x-api-key: YOUR_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "message": "Design a logo for a brand called Vapor.",
+        "conversation_id": "my-session-123"
+      }'
+    ```
+
+    **Response:**
+
+    ```json
+    {
+      "reply": "I'll create a clean, minimal logo for Vapor right away.",
+      "outputs": [
+        {
+          "type": "image",
+          "url": "https://cdn.muapi.ai/outputs/vapor-logo-draft.png"
+        }
+      ],
+      "conversation_id": "my-session-123"
+    }
+    ```
+
+    <Warning>
+      Always include `conversation_id` in every chat request. If you omit it, the agent treats each message as an entirely new conversation and loses all context from previous turns — including the brand brief, style preferences, and any assets already generated in the session.
+    </Warning>
+  </Step>
+</Steps>
+
+## What agents can do
+
+**Memory** — The `conversation_id` field ties messages together into a continuous thread. The agent recalls everything said earlier in that conversation: the goals you described, the outputs it generated, and any corrections you gave. Use a consistent ID throughout a project to build up rich context over many sessions.
+
+**Skills** — Skills are atomic capabilities attached to an agent at creation time. When the agent decides a skill is relevant, it calls the underlying model or endpoint automatically and returns the result as part of its reply. You attach skills by referencing their `id` in the `skill_ids` array. See [Agent Skills](/agent-skills) for the full list.
+
+**Workflow integration** — You can include workflow IDs in `skill_ids` to give an agent the ability to trigger multi-step pipelines. When the agent determines the goal requires a full pipeline, it invokes the workflow and surfaces the final outputs in the chat response.
+
+**Planning** — For broad or complex goals the agent enters a planning phase, breaking the request into sub-tasks and executing them in order. You'll see intermediate status messages as it works through each step, and you can provide feedback or corrections at any point.
+
+## Creating agents manually
+
+For finer control over the agent's configuration, POST directly to the `/agents` endpoint:
+
+```bash
+curl -X POST https://api.muapi.ai/agents \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Product Photographer",
+    "system_prompt": "You are an expert product photographer. You create clean, commercial-grade product images with professional lighting and neutral backgrounds. Always ask for the product category before generating.",
+    "skill_ids": ["ai-product-shot", "ai-background-remover", "topaz-image-upscale"]
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "id": "agent_def456",
+  "name": "Product Photographer",
+  "system_prompt": "You are an expert product photographer...",
+  "skill_ids": ["ai-product-shot", "ai-background-remover", "topaz-image-upscale"],
+  "created_at": "2025-01-15T11:05:00Z"
+}
+```
+
+The `system_prompt` is the single most important factor in shaping agent behaviour — be specific about the agent's role, constraints, output style, and any questions it should ask before acting.
+
+## Listing agent skills
+
+Retrieve all available skills to see which IDs you can include in `skill_ids`:
+
+```bash
+curl https://api.muapi.ai/agents/skills \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+**Example response:**
+
+```json
+[
+  {
+    "id": "web_search",
+    "name": "Web Search",
+    "description": "Search the web for current information and return summarised results."
+  },
+  {
+    "id": "code_exec",
+    "name": "Code Execution",
+    "description": "Write and execute Python code snippets in a sandboxed environment."
+  },
+  {
+    "id": "ai-product-shot",
+    "name": "Product Shot",
+    "description": "Composite a product image into a polished commercial scene."
+  }
+]
+```
+
+## Agent CRUD
+
+| Operation | Endpoint |
+|---|---|
+| List your agents | `GET /agents/user/agents` |
+| Get a specific agent | `GET /agents/{agent_id}` |
+| Update an agent | `PUT /agents/{agent_id}` |
+| Delete an agent | `DELETE /agents/{agent_id}` |
+
+All endpoints use the base URL `https://api.muapi.ai` and require your `x-api-key` header.
+
+For the complete request and response schemas for every agent endpoint, see the [Agents API reference](/api-reference/agents-api). To explore the full skills catalog and learn how to use public workflow recipes with AI coding assistants, see [Agent Skills](/agent-skills).

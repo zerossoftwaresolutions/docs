@@ -1,0 +1,95 @@
+---
+title: "Receive AI Generation Results with Muapi Webhooks"
+sidebarTitle: "Webhooks"
+description: "Add a webhook query parameter to any Muapi generation request to receive a real-time POST notification when your job completes, avoiding the need to poll manually."
+---
+
+By default, Muapi generation jobs are asynchronous — you submit a request and periodically poll the result endpoint until the job finishes. Webhooks flip this model: instead of your code checking on a job, Muapi calls your server the moment a result is ready. This reduces latency, eliminates unnecessary API requests, and simplifies long-running pipelines where polling is impractical.
+
+## Using webhooks
+
+Add a `webhook` query parameter to any generation `POST` request. The value must be a publicly reachable URL that accepts `POST` requests.
+
+```bash cURL
+curl -X POST "https://api.muapi.ai/api/v1/wan2.2-text-to-video?webhook=https://your.app/muapi-webhook" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "A lone astronaut walking across a red desert at golden hour",
+    "duration": 5,
+    "resolution": "1280x720"
+  }'
+```
+
+Muapi acknowledges the submission immediately with a job ID and `processing` status. Your webhook URL receives a `POST` request as soon as the job completes or fails.
+
+## Webhook payload
+
+Muapi sends a `POST` request with a JSON body to your webhook URL when a job finishes. Here is a complete example of a successful payload:
+
+```json Completed payload
+{
+  "id": "req_abc123",
+  "outputs": ["https://cdn.muapi.ai/results/req_abc123-output.mp4"],
+  "status": "completed",
+  "error": null,
+  "executionTime": "34.2s",
+  "timings": {
+    "inference": "31.8s"
+  }
+}
+```
+
+And a failed job payload:
+
+```json Failed payload
+{
+  "id": "req_abc123",
+  "outputs": [],
+  "status": "failed",
+  "error": "Inference timeout: model did not respond within the allowed window",
+  "executionTime": "60.0s",
+  "timings": {
+    "inference": "60.0s"
+  }
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `id` | Unique job ID matching the one returned at submission. Use this to correlate the result with your original request. |
+| `outputs` | Array of CDN URLs for generated files. Empty on failure. |
+| `status` | Either `completed` or `failed`. |
+| `error` | Human-readable error message when `status` is `failed`; otherwise `null`. |
+| `executionTime` | Total wall-clock time from submission to completion. |
+| `timings.inference` | Time spent on model inference specifically. |
+
+## Retry behavior
+
+If your webhook endpoint is unreachable or returns a non-2xx status code, Muapi retries the delivery up to **3 times** using exponential backoff. Make sure your endpoint responds quickly (within a few seconds) with a `200 OK` before doing any heavy processing, to avoid spurious retries.
+
+## Best practices
+
+- **Use HTTPS.** Muapi only delivers webhooks to HTTPS endpoints. Plain HTTP URLs are rejected.
+- **Respond immediately with 2xx.** Return a `200 OK` as soon as you receive the payload, then process it asynchronously. Long-running handlers risk timing out and triggering retries.
+- **Implement idempotency.** Use the `id` field to deduplicate deliveries — the same payload may arrive more than once due to retries.
+- **Validate incoming requests.** Verify that requests originate from Muapi's IP ranges or add a shared secret to your webhook URL (e.g. `?webhook=https://your.app/hook?secret=...`) and check it in your handler.
+- **Handle both statuses.** Always check the `status` field. Do not assume every delivery is a success — inspect `error` when `status` is `failed` and surface it appropriately.
+
+## Workflow webhooks
+
+When triggering a multi-step workflow via the Workflows API, pass your callback URL in the `POST` body as `webhook_url` rather than as a query parameter:
+
+```json Workflow request body
+{
+  "workflow_id": "wf_xyz789",
+  "inputs": {
+    "prompt": "A sunset timelapse over the ocean"
+  },
+  "webhook_url": "https://your.app/muapi-webhook"
+}
+```
+
+The payload structure is identical to single-model webhooks. See the [Workflows API reference](/api-reference/workflows-api) for full details on triggering and monitoring workflows.
+
+For a complete field-by-field reference of the webhook payload schema, see the [Webhooks API reference](/api-reference/webhooks-reference).

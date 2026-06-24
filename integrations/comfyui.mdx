@@ -1,0 +1,84 @@
+---
+title: "Run Muapi Models Inside ComfyUI Visual Workflows"
+sidebarTitle: "ComfyUI"
+description: "Install the muapi-comfyui node pack to access all Muapi AI models directly inside your ComfyUI visual pipeline — including image, video, audio, and enhancement nodes."
+---
+
+The Muapi ComfyUI node pack brings the full Muapi model catalog into your visual workflow editor. Instead of switching between tools, you can chain image generation, enhancement, video creation, and audio synthesis into a single graph — all powered by Muapi's hosted inference.
+
+## Installation
+
+<Steps>
+  <Step title="Open ComfyUI Manager">
+    Launch ComfyUI and click the **Manager** button in the top toolbar to open ComfyUI Manager.
+  </Step>
+  <Step title="Install via Git URL">
+    In ComfyUI Manager, select **Install via Git URL** and enter the following repository URL:
+
+    ```
+    https://github.com/SamurAIGPT/muapi-comfyui
+    ```
+
+    Click **Install** and wait for the installation to complete.
+  </Step>
+  <Step title="Restart ComfyUI">
+    Restart ComfyUI after installation finishes. The Muapi nodes will appear in the node browser under the **Muapi** category.
+  </Step>
+</Steps>
+
+## Configuration
+
+After restarting ComfyUI, you need to add your Muapi API key so the nodes can authenticate with the API.
+
+<Steps>
+  <Step title="Open ComfyUI settings">
+    Click the **Settings** (gear) icon in the ComfyUI toolbar.
+  </Step>
+  <Step title="Enter your API key">
+    Navigate to the **Muapi** section and paste your API key into the **API Key** field. Your key is stored locally and is never sent anywhere other than `api.muapi.ai`.
+  </Step>
+  <Step title="Save and confirm">
+    Save the settings. Any Muapi node you place in a workflow will now authenticate automatically.
+  </Step>
+</Steps>
+
+## Available nodes
+
+The node pack includes dedicated nodes for every major Muapi capability, plus a generic passthrough node for full API access.
+
+| Node | Purpose |
+|---|---|
+| MuAPI Text to Image | Generate images from text prompts using any supported model |
+| MuAPI Image to Image | Transform or edit an existing image with text instructions |
+| MuAPI Text to Video | Generate video from a text description |
+| MuAPI Image to Video | Animate a static image into a short video clip |
+| MuAPI Image Enhancement | Upscale resolution, remove backgrounds, or perform face swap |
+| MuAPI Video Edit | Apply effects, lip-sync audio, change outfits, and more |
+| MuAPI Audio | Generate music tracks and speech from text |
+| MuAPI Upload | Upload a local file and receive a hosted CDN URL for use in other nodes |
+| MuAPI Poll Result | Check the status of an async generation job by request ID |
+| MuAPI Generic | Send raw JSON to any Muapi endpoint — use any model with no dedicated node |
+
+<Tip>
+The **MuAPI Generic** node accepts a raw JSON body and an endpoint path, giving you access to every Muapi model and parameter without waiting for a dedicated node to be released. Use it to experiment with newly added models the moment they appear in the catalog.
+</Tip>
+
+## Example workflow — text to video in three steps
+
+This minimal workflow takes a text prompt and produces a downloadable video file.
+
+<Steps>
+  <Step title="Add a Text to Video node">
+    Right-click the canvas, search for **MuAPI Text to Video**, and place it. Set your prompt (for example, `cinematic aerial shot of a misty mountain valley at dawn`) and select your model (for example, `kling-master`).
+  </Step>
+  <Step title="Chain a Poll Result node">
+    Video generation is asynchronous. Connect the **request_id** output of the Text to Video node to a **MuAPI Poll Result** node. Set the polling interval to 5 seconds.
+  </Step>
+  <Step title="Save the output">
+    Connect the **media_url** output of the Poll Result node to a **Save Video** or **Preview Video** node. Queue the prompt and ComfyUI will download and display the finished video once generation completes.
+  </Step>
+</Steps>
+
+## GitHub repository
+
+The full source code, issue tracker, and release notes are available at [https://github.com/SamurAIGPT/muapi-comfyui](https://github.com/SamurAIGPT/muapi-comfyui).

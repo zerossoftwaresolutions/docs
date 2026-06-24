@@ -1,0 +1,397 @@
+---
+title: "Agents API Reference: Create, Chat, and Manage AI Agents"
+sidebarTitle: "Agents API"
+description: "Full REST reference for Muapi AI agents: quick-create, chat with persistent memory, CRUD operations, skill assignment, and public workflow recipe discovery."
+---
+
+Muapi agents are conversational AI assistants equipped with skills — discrete capabilities like web search, code execution, or image generation. You can create an agent in seconds from a plain-English prompt, chat with it while preserving memory across turns, and manage its configuration over its entire lifetime through a simple REST interface. This reference documents every endpoint in the Agents API.
+
+---
+
+## Base URL & Authentication
+
+All agent endpoints are served from:
+
+```
+https://api.muapi.ai/agents/
+```
+
+Every request (except the public recipe endpoints) must include your API key in the request header:
+
+```
+x-api-key: YOUR_API_KEY
+```
+
+---
+
+## Quick Create an Agent
+
+Generate a fully configured agent from a single natural-language prompt. Muapi infers the agent's name, system prompt, and best-fit skills automatically.
+
+```
+POST /agents/quick-create
+```
+
+### Request
+
+```json
+{
+  "prompt": "A customer support agent that can search the web and answer questions about our product"
+}
+```
+
+### Response
+
+```json
+{
+  "id": "agent_abc",
+  "name": "Customer Support Agent",
+  "description": "Handles product questions and searches the web for up-to-date information.",
+  "system_prompt": "You are a helpful customer support assistant...",
+  "skills": ["web_search", "faq_lookup"]
+}
+```
+
+---
+
+## Chat with an Agent
+
+Send a message to an agent and receive a reply. Include `conversation_id` to maintain memory across multiple turns.
+
+```
+POST /agents/{agent_id}/chat
+```
+
+### Parameters
+
+<ParamField path="agent_id" type="string" required>
+  The unique identifier of the agent you want to chat with.
+</ParamField>
+
+<ParamField body="message" type="string" required>
+  The user message to send to the agent.
+</ParamField>
+
+<ParamField body="conversation_id" type="string">
+  A stable identifier for the conversation thread. Muapi uses this to retrieve and store memory between requests. You can generate any unique string (e.g., a UUID) and reuse it for every turn in the same conversation.
+</ParamField>
+
+<Warning>
+  If you omit `conversation_id`, the agent will have **no memory** of previous messages. Each request will be treated as a brand-new conversation, and the agent will not recall anything said in prior turns. Always pass a consistent `conversation_id` when you need persistent, stateful dialogue.
+</Warning>
+
+### Example Request
+
+```bash
+curl -X POST https://api.muapi.ai/agents/agent_abc/chat \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "What is your return policy?",
+    "conversation_id": "conv_user42_session1"
+  }'
+```
+
+### Example Response
+
+```json
+{
+  "reply": "Our return policy allows returns within 30 days of purchase with a valid receipt.",
+  "conversation_id": "conv_user42_session1",
+  "agent_id": "agent_abc"
+}
+```
+
+---
+
+## Suggest Agent Configuration
+
+Get a recommended agent configuration based on a description of what you want the agent to do. Use this endpoint to preview a configuration before committing to a `POST /agents` creation call.
+
+```
+POST /agents/suggest
+```
+
+### Request
+
+```json
+{
+  "prompt": "An agent that helps developers debug Python code and search Stack Overflow"
+}
+```
+
+### Response
+
+```json
+{
+  "name": "Python Debug Assistant",
+  "description": "Helps developers identify and fix Python errors with web-based research.",
+  "system_prompt": "You are an expert Python developer and debugging assistant...",
+  "recommended_skill_ids": ["web_search", "code_interpreter"]
+}
+```
+
+---
+
+## Create an Agent
+
+Manually create an agent with full control over its configuration, system prompt, and skill set.
+
+```
+POST /agents
+```
+
+### Request
+
+```json
+{
+  "name": "Research Assistant",
+  "description": "Searches the web and summarizes findings on any topic.",
+  "system_prompt": "You are a thorough research assistant. Always cite your sources and present balanced perspectives.",
+  "skill_ids": ["web_search", "summarizer"]
+}
+```
+
+<ParamField body="name" type="string" required>
+  A human-readable name for the agent.
+</ParamField>
+
+<ParamField body="system_prompt" type="string" required>
+  The system-level instructions that define the agent's persona, behavior, and constraints.
+</ParamField>
+
+<ParamField body="description" type="string">
+  A short description of the agent's purpose. Used for display in the dashboard.
+</ParamField>
+
+<ParamField body="skill_ids" type="array">
+  An array of skill IDs to attach to the agent. Retrieve available skill IDs from `GET /agents/skills`.
+</ParamField>
+
+### Response
+
+```json
+{
+  "id": "agent_xyz",
+  "name": "Research Assistant",
+  "description": "Searches the web and summarizes findings on any topic.",
+  "system_prompt": "You are a thorough research assistant...",
+  "skill_ids": ["web_search", "summarizer"],
+  "created_at": "2025-01-15T10:30:00Z"
+}
+```
+
+---
+
+## List Your Agents
+
+Retrieve all agents belonging to the authenticated user.
+
+```
+GET /agents/user/agents
+```
+
+### Example Request
+
+```bash
+curl https://api.muapi.ai/agents/user/agents \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+### Response
+
+```json
+[
+  {
+    "id": "agent_abc",
+    "name": "Customer Support Agent",
+    "description": "Handles product questions and searches the web.",
+    "created_at": "2025-01-10T08:00:00Z"
+  },
+  {
+    "id": "agent_xyz",
+    "name": "Research Assistant",
+    "description": "Searches the web and summarizes findings.",
+    "created_at": "2025-01-15T10:30:00Z"
+  }
+]
+```
+
+---
+
+## Get an Agent
+
+Fetch the full configuration object for a specific agent.
+
+```
+GET /agents/{agent_id}
+```
+
+### Example Request
+
+```bash
+curl https://api.muapi.ai/agents/agent_abc \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+### Response
+
+```json
+{
+  "id": "agent_abc",
+  "name": "Customer Support Agent",
+  "description": "Handles product questions and searches the web.",
+  "system_prompt": "You are a helpful customer support assistant...",
+  "skill_ids": ["web_search", "faq_lookup"],
+  "created_at": "2025-01-10T08:00:00Z",
+  "updated_at": "2025-01-12T14:22:00Z"
+}
+```
+
+---
+
+## Update an Agent
+
+Modify any combination of fields on an existing agent. All body fields are optional — only the fields you include will be updated.
+
+```
+PUT /agents/{agent_id}
+```
+
+### Example Request
+
+```bash
+curl -X PUT https://api.muapi.ai/agents/agent_abc \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Support Agent v2",
+    "skill_ids": ["web_search", "faq_lookup", "ticket_creator"]
+  }'
+```
+
+### Response
+
+```json
+{
+  "id": "agent_abc",
+  "name": "Support Agent v2",
+  "description": "Handles product questions and searches the web.",
+  "system_prompt": "You are a helpful customer support assistant...",
+  "skill_ids": ["web_search", "faq_lookup", "ticket_creator"],
+  "updated_at": "2025-01-20T09:15:00Z"
+}
+```
+
+---
+
+## Delete an Agent
+
+Permanently remove an agent and all its associated data.
+
+```
+DELETE /agents/{agent_id}
+```
+
+### Example Request
+
+```bash
+curl -X DELETE https://api.muapi.ai/agents/agent_abc \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+### Response
+
+```json
+{
+  "status": "success"
+}
+```
+
+---
+
+## List Skills
+
+Retrieve the full catalog of atomic skills you can attach to agents.
+
+```
+GET /agents/skills
+```
+
+### Example Request
+
+```bash
+curl https://api.muapi.ai/agents/skills \
+  -H "x-api-key: YOUR_API_KEY"
+```
+
+### Response
+
+```json
+[
+  {
+    "id": "web_search",
+    "name": "Web Search",
+    "description": "Searches the internet for real-time information and returns relevant results."
+  },
+  {
+    "id": "code_interpreter",
+    "name": "Code Interpreter",
+    "description": "Executes Python code snippets and returns output or error messages."
+  },
+  {
+    "id": "image_generation",
+    "name": "Image Generation",
+    "description": "Generates images from text prompts using Muapi's image models."
+  }
+]
+```
+
+---
+
+## Public Recipe Discovery
+
+Workflow recipes are pre-built agent configurations you can inspect and clone without authentication.
+
+### List All Recipes
+
+```
+GET https://api.muapi.ai/api/v1/agent-skills
+```
+
+No `x-api-key` header required. Returns a list of all publicly available recipes.
+
+```bash
+curl https://api.muapi.ai/api/v1/agent-skills
+```
+
+### Fetch a Recipe
+
+```
+GET https://api.muapi.ai/api/v1/agent-skills/{name}
+```
+
+Returns the full Markdown body of a specific recipe, including system prompt instructions, recommended skills, and usage notes.
+
+```bash
+curl https://api.muapi.ai/api/v1/agent-skills/web-researcher
+```
+
+**404 Response** — if the recipe name does not exist, the API returns the available skill names to help you correct the request:
+
+```json
+{
+  "error": "Recipe not found",
+  "available_skills": [
+    "web-researcher",
+    "python-debugger",
+    "customer-support",
+    "content-writer",
+    "data-analyst"
+  ]
+}
+```
+
+<Tip>
+  Use the public recipe endpoints to build a recipe browser in your application — no API key means no server-side proxy required for unauthenticated users.
+</Tip>
